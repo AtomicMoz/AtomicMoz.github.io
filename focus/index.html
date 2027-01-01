@@ -3,8 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Focus timer</title>
-<meta name="description" content="Set a goal and a time, and work while a cloud of rubidium atoms gathers.">
+<title>Focus timer with goals and a soft alarm | Atomic Focus</title>
+<meta name="description" content="A free online focus timer for reading, studying and work. Write your goal, choose 1 to 180 minutes, and a soft buzzer tells you when time is up. No sign-up.">
+<link rel="canonical" href="https://www.atomicfocus.org/focus/">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/images/icon.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/images/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AtomicMoz">
+<meta property="og:title" content="Focus timer with goals and a soft alarm | Atomic Focus">
+<meta property="og:description" content="A free online focus timer for reading, studying and work. Write your goal, choose 1 to 180 minutes, and a soft buzzer tells you when time is up. No sign-up.">
+<meta property="og:url" content="https://www.atomicfocus.org/focus/">
+<meta property="og:image" content="https://www.atomicfocus.org/images/focus.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A countdown ring around a glowing cloud of atoms">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root {
   color-scheme: light;
@@ -125,6 +139,11 @@ footer { border-top: 1.5px solid var(--line); padding-block: 24px 40px; color: v
     <ul id="log"></ul>
   </section>
   <section>
+    <h2>A focus timer with a goal</h2>
+    <p>Use it for reading, studying, writing or any work you want to do without distractions. Write down one thing to finish, choose how long to spend on it, and start.</p>
+    <p>Try 25 minutes of work and a 5 minute break, as in the Pomodoro technique, or pick any time up to 3 hours. It's free, and there's nothing to install or sign up for.</p>
+  </section>
+  <section>
     <h2>Why count ticks?</h2>
     <p>The lowest energy state of a rubidium-85 atom is split into two levels. The microwaves that match the gap between them oscillate 3,035,732,439 times a second, and atomic clocks keep time by counting oscillations like these.</p>
     <p>Most rubidium clocks use rubidium-87. This page uses rubidium-85, the atom from <a href="../mot-lab/">MOT Lab</a>.</p>
@@ -207,6 +226,7 @@ if ("wakeLock" in navigator) { $("awake-row").hidden = false; $("awake").checked
 $("awake").onchange = () => { store.set("focus-awake", $("awake").checked); screenLock(); };
 
 /* ---------- Timer ---------- */
+const PAGE_TITLE = document.title;
 const RB85 = 3035732439;                             // ground-state splitting of Rb-85, in Hz
 let state = { phase: "set", total: 1200, left: 1200, ends: 0, goal: "" };
 const saved = store.get("focus-timer");
@@ -230,7 +250,7 @@ function tick() {
   if (state.phase === "run" && left() <= 0) return finish();
   const t = clock(left());
   if ($("time").textContent !== t) $("time").textContent = t;
-  document.title = state.phase === "run" ? t + " · " + aim() : state.phase === "pause" ? "Paused · " + t : state.phase === "done" ? "Time's up" : "Focus timer";
+  document.title = state.phase === "run" ? t + " · " + aim() : state.phase === "pause" ? "Paused · " + t : state.phase === "done" ? "Time's up" : PAGE_TITLE;
 }
 function finish() {
   const late = (Date.now() - state.ends) / 1000;

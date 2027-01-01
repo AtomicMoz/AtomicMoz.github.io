@@ -3,8 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MOT Lab</title>
-<meta name="description" content="Laser cool rubidium-85 in your browser: lock the lasers, align the beams and trap a cloud of atoms.">
+<title>MOT Lab: a laser cooling game</title>
+<meta name="description" content="Laser cool rubidium-85 in your browser: lock the lasers, align the beams and trap a cloud of atoms in a magneto-optical trap.">
+<link rel="canonical" href="https://www.atomicfocus.org/mot-lab/">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/images/icon.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/images/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AtomicMoz">
+<meta property="og:title" content="MOT Lab: a laser cooling game">
+<meta property="og:description" content="Laser cool rubidium-85 in your browser: lock the lasers, align the beams and trap a cloud of atoms in a magneto-optical trap.">
+<meta property="og:url" content="https://www.atomicfocus.org/mot-lab/">
+<meta property="og:image" content="https://www.atomicfocus.org/images/mot-lab.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glowing cloud of atoms trapped where laser beams cross">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root {
   color-scheme: light;
@@ -121,6 +135,10 @@ aside p + p { margin-top: 10px; }
 #intro .btn { margin-top: 8px; padding-inline: 32px; }
 #ending { border-top: 1.5px solid var(--line); margin-top: 24px; padding-top: 18px; max-width: 46rem; }
 #ending p + p { margin-top: 10px; }
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+#copied { color: var(--soft); }
+#result { width: 100%; margin-top: 12px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: none; }
+#result[hidden] { display: none; }
 footer { margin-top: 32px; color: var(--soft); }
 footer a { color: inherit; }
 details { margin-top: 28px; border-top: 1.5px solid var(--line); padding-top: 14px; max-width: 46rem; }
@@ -229,6 +247,8 @@ details p { margin-top: 10px; }
       <h2>You made a MOT</h2>
       <p>You held two lasers to within a few parts in a billion of the right colour, crossed six passes of light at one point and gave them the right polarisation. Together they stopped atoms arriving at up to about 16 metres per second, and gathered them into a cloud a few millimetres across.</p>
       <p>In a lab, this is where the experiments begin. Clouds like this one are the starting point for atomic clocks and for sensors that measure gravity and rotation.</p>
+      <div class="share"><button class="btn" id="copy" type="button">Copy my result</button><span id="copied" role="status"></span></div>
+      <input id="result" type="text" readonly hidden aria-label="Your result, ready to copy">
     </section>
   </div>
 
@@ -1083,6 +1103,15 @@ function newFlyer(f = {}) {                       // an atom from the vapour, he
   f.p = from.map(x => x * 9); f.v = from.map(x => (-x + (Math.random() - .5) * .9) * v); f.dark = false; f.age = 0; f.glow = 0;
   return f;
 }
+$("copy").onclick = async () => {
+  const text = `I trapped ${count(mot.best)} rubidium atoms in MOT Lab. Can you beat that? https://www.atomicfocus.org/mot-lab/`;
+  $("result").hidden = true;
+  try { await navigator.clipboard.writeText(text); $("copied").textContent = "Copied. Paste it anywhere."; }
+  catch {                                            // the browser said no: show the text, ready to copy by hand
+    $("result").value = text; $("result").hidden = false; $("result").focus(); $("result").select();
+    $("copied").textContent = "Copy the text below.";
+  }
+};
 function markWon() {
   const el = $("stage-5").firstElementChild, t = mot.best >= GOAL ? "Make the MOT ✓" : "Make the MOT";
   if (el.textContent !== t) el.textContent = t;
