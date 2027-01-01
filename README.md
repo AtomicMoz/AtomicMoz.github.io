@@ -1,2 +1,2 @@
 # AtomicMoz.github.io
-git pages test
+Just a general landing page
