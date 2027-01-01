@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOT Lab</title>
+<meta name="description" content="Laser cool rubidium-85 in your browser: lock the lasers, align the beams and trap a cloud of atoms.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e8eef0; --panel: #f6f9fa; --ink: #10243e; --soft: #4b5d72; --line: #b9c6cd;
+  --cool: #c81e3a; --rep: #955000; --on: #fff; --good: #1b6b45;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1a2b; --panel: #15253a; --ink: #e6edf2; --soft: #a0b0c0; --line: #31435a;
+  --cool: #ff7085; --rep: #ffb454; --on: #0e1a2b; --good: #7bd6a6;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 1rem/1.55 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--cool); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px 48px; }
+header { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-block: 16px; }
+h1 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.02em; margin-right: auto; }
+h2 { font-size: 1.1875rem; line-height: 1.3; margin-bottom: 8px; }
+.btn { min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--line); border-radius: 999px; background: none; cursor: pointer; }
+.btn:hover { border-color: var(--ink); }
+.btn.main { background: var(--laser); border-color: var(--laser); color: var(--on); font-weight: 600; }
+.stages { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--soft); border-block: 1.5px solid var(--line); padding-block: 10px; margin-bottom: 20px; }
+.stages button { border: 0; background: none; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+.stages button:disabled { color: inherit; cursor: default; text-decoration: none; opacity: 1; }
+.stages [aria-current] button { color: var(--ink); font-weight: 600; text-decoration: none; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; align-items: start; }
+.cooling { --laser: var(--cool); } .repump { --laser: var(--rep); }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tabs button { flex: 1; min-height: 48px; padding: 8px 12px; border: 0; border-bottom: 4px solid var(--line); background: none; cursor: pointer; text-align: left; color: var(--soft); }
+.tabs button[aria-pressed="true"] { border-color: var(--laser); color: var(--ink); font-weight: 600; }
+.tabs .ok { display: inline-block; white-space: nowrap; color: var(--good); font-weight: 600; }
+
+.bench { display: block; width: 100%; max-height: 150px; }
+.bench text { fill: var(--soft); font-size: 15px; text-anchor: middle; }
+.bench .kit { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
+.bench .beam { stroke: var(--laser); stroke-width: 3; fill: none; }
+.bench #glow { fill: var(--laser); }
+.bench .wire { stroke: var(--soft); stroke-width: 2; fill: none; stroke-dasharray: 5 4; }
+.bench.held .wire { stroke: var(--good); stroke-dasharray: none; }
+
+.scope { position: relative; background: #081321; border-radius: 10px; overflow: hidden; }
+#scope { display: block; width: 100%; height: 310px; cursor: crosshair; touch-action: pan-y; }
+#scope.two { height: 400px; }
+#scope:focus-visible { outline-offset: -4px; }
+.readings { display: flex; flex-wrap: wrap; gap: 2px 24px; margin: 10px 0 16px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.readings b { color: var(--ink); font-weight: 600; }
+.knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+.knobs label { display: flex; justify-content: space-between; gap: 12px; }
+.knobs output { font-variant-numeric: tabular-nums; color: var(--soft); }
+.knobs input { width: 100%; height: 32px; accent-color: var(--laser); cursor: pointer; }
+
+.lockbox { border: 0; border-top: 1.5px solid var(--line); padding: 10px 0 0; margin: 0 0 20px; }
+.lockbox legend { font-weight: 600; padding-right: 12px; }
+.lockbox fieldset { border: 0; padding: 0; }
+.polarity { display: flex; gap: 20px; }
+.polarity label { justify-content: flex-start; align-items: center; min-height: 44px; cursor: pointer; }
+.polarity input { width: 20px; height: 20px; }
+.knobs input:disabled { opacity: .4; cursor: default; }
+#beam-tabs button { text-align: left; }
+.chamber { display: block; width: 100%; max-height: 430px; }
+.chamber text { fill: var(--ink); font-size: 17px; }
+.chamber .quiet { fill: var(--soft); font-size: 15px; }
+.chamber .body { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.chamber .glass { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
+.chamber .coil { fill: none; stroke: #b87333; stroke-width: 9; opacity: .75; }
+.chamber .mirror { fill: var(--ink); }
+.chamber .pass { stroke: var(--cool); stroke-width: 7; stroke-linecap: round; opacity: .32; }
+.chamber .back { stroke: var(--cool); stroke-width: 2.5; stroke-dasharray: 7 5; opacity: .5; }
+.chamber .chosen .pass { opacity: .8; } .chamber .chosen .back { opacity: 1; stroke: var(--ink); }
+.chamber g[data-beam] { cursor: pointer; }
+.chamber .force { stroke: var(--good); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.chamber .force.out { stroke: var(--rep); }
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 620px; margin: 8px auto 0; }
+.pads h3 { font-size: 1rem; line-height: 1.3; }
+.pads canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: #081321; margin: 6px 0; }
+.pads canvas.drag { cursor: grab; touch-action: none; }
+.pads p { color: var(--soft); font-size: .9375rem; }
+#plates { margin: 8px 0 20px; align-items: center; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.knobs label.check { justify-content: flex-start; }
+.check input, .knobs .check input { width: 20px; height: 20px; accent-color: var(--laser); }
+#cloud, #curve { display: block; width: 100%; background: #081321; border-radius: 10px; }
+#cloud { height: 380px; } #curve { height: 120px; margin-top: 10px; }
+#mot-panel .readings { font-size: 1.0625rem; }
+#mot-knobs { align-items: center; }
+#status { list-style: none; padding: 0; }
+#status li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); color: var(--soft); }
+#status li:first-child { border-top: 0; }
+#status .ok { color: var(--good); font-weight: 600; }
+
+progress { width: 100%; height: 10px; accent-color: var(--laser); margin-top: 14px; }
+
+aside section { border-bottom: 1.5px solid var(--line); padding-bottom: 18px; margin-bottom: 18px; }
+aside p + p { margin-top: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#say { margin-top: 14px; padding: 12px 14px; background: var(--panel); border-radius: 8px; min-height: 76px; }
+#say.good { background: var(--good); color: var(--bg); }
+#hints { padding-left: 20px; }
+#hints li + li { margin-top: 8px; }
+.levels { display: block; width: 100%; max-width: 330px; }
+.levels text { fill: var(--ink); font-size: 14px; }
+.levels .gap { fill: var(--soft); font-size: 13px; }
+.levels line { stroke: var(--ink); stroke-width: 2; }
+.levels .arrow { stroke-width: 3; opacity: .35; }
+.levels .arrow.on { opacity: 1; stroke-width: 4; }
+.small { color: var(--soft); font-size: .9375rem; }
+#intro { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: center; padding-block: 24px; --laser: var(--cool); }
+#intro h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.025em; margin-bottom: 16px; }
+#intro p { max-width: 38rem; font-size: 1.0625rem; margin-bottom: 14px; }
+#intro svg { display: block; width: 100%; }
+#intro .btn { margin-top: 8px; padding-inline: 32px; }
+#ending { border-top: 1.5px solid var(--line); margin-top: 24px; padding-top: 18px; max-width: 46rem; }
+#ending p + p { margin-top: 10px; }
+footer { margin-top: 32px; color: var(--soft); }
+footer a { color: inherit; }
+details { margin-top: 28px; border-top: 1.5px solid var(--line); padding-top: 14px; max-width: 46rem; }
+summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+details p { margin-top: 10px; }
+
+@media (max-width: 900px) {
+  main { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+  aside { display: contents; }
+  .goal { order: -1; }
+  aside section { margin: 0; }
+  #scope { height: 280px; }
+  #scope.two { height: 360px; }
+  #cloud { height: 320px; }
+}
+@media (max-width: 900px) and (min-height: 600px) {
+  /* keep the button and the feedback in view while the controls are used */
+  .act { position: sticky; bottom: 0; z-index: 1; background: var(--bg); border-top: 1.5px solid var(--line); border-bottom: 0 !important; padding: 10px 0 12px !important; }
+  .act .row { margin-top: 0; }
+  #say { min-height: 0; margin-top: 10px; padding: 10px 12px; font-size: .9375rem; line-height: 1.45; }
+}
+@media (max-width: 700px) {
+  #intro { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 8px; }
+  #intro svg { order: -1; max-width: 220px; margin: 0 auto; }
+}
+@media (max-width: 560px) {
+  .wrap { padding-inline: 16px; }
+  header { gap: 8px; padding-block: 10px; } header .btn { padding-inline: 11px; font-size: .9375rem; } h1 { font-size: 1.375rem; }
+  .knobs { grid-template-columns: minmax(0, 1fr); gap: 8px; } .knobs input[type="range"] { height: 40px; }
+  #mot-knobs { grid-template-columns: 1fr 1fr; } #mot-knobs > div { grid-column: 1 / -1; }
+  #scope { height: 250px; } #scope.two { height: 300px; }
+  .pads { gap: 12px; } #cloud { height: 290px; } #curve { height: 90px; }
+  /* five numbered steps in one row */
+  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; counter-reset: step; padding-block: 8px; margin-bottom: 14px; }
+  .stages button { position: relative; width: 100%; height: 44px; border-radius: 8px; text-decoration: none; counter-increment: step; }
+  .stages button::before { content: counter(step); }
+  .stages button:not(:disabled) { border: 1.5px solid var(--line); color: var(--ink); }
+  .stages [aria-current] button { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .stages .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+</style>
+<script>
+(() => {
+  let t; try { t = localStorage.getItem("theme"); } catch {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>MOT Lab</h1>
+  <button class="btn" id="restart" type="button">Start again</button>
+  <button class="btn" id="theme" type="button">Dark mode</button>
+</header>
+
+<ol class="stages" aria-label="Stages">
+  <li><button type="button" id="stage-1"><span class="name">Find the lines</span></button></li><li><button type="button" id="stage-2"><span class="name">Lock the lasers</span></button></li><li><button type="button" id="stage-3"><span class="name">Align the beams</span></button></li><li><button type="button" id="stage-4"><span class="name">Set polarisation</span></button></li><li><button type="button" id="stage-5"><span class="name">Make the MOT</span></button></li>
+</ol>
+
+<section id="intro" hidden>
+  <div>
+    <h2>Trap a cloud of atoms with light</h2>
+    <p>Atoms in a room-temperature gas fly around at hundreds of metres per second. Laser light of exactly the right colour, shone from every side, can slow them almost to a stop. They end up less than a thousandth of a degree above absolute zero.</p>
+    <p>This game takes you through the steps a physicist follows to do that with rubidium, ending with a magneto-optical trap, or MOT. You don't need to know any physics. Each stage has hints and a short explanation.</p>
+    <button class="btn main" id="begin" type="button">Start</button>
+  </div>
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <defs><radialGradient id="cloud-glow"><stop offset="0" stop-color="#fff4f6"/><stop offset=".3" stop-color="#ff96a8" stop-opacity=".9"/><stop offset="1" stop-color="#ff5a76" stop-opacity="0"/></radialGradient></defs>
+    <rect width="300" height="300" rx="14" fill="#081321"/>
+    <g stroke="#ff7085" stroke-opacity=".16" stroke-width="46"><path d="M150 0V300M0 237 300 63M0 63 300 237"/></g>
+    <g fill="#ff96a8"><circle cx="96" cy="92" r="2.5"/><circle cx="203" cy="108" r="2.5"/><circle cx="111" cy="176" r="2.5"/><circle cx="188" cy="199" r="2.5"/><circle cx="160" cy="84" r="2.5"/><circle cx="84" cy="141" r="2.5"/><circle cx="214" cy="160" r="2.5"/><circle cx="141" cy="215" r="2.5"/></g>
+    <ellipse cx="150" cy="150" rx="52" ry="45" fill="url(#cloud-glow)"/>
+  </svg>
+</section>
+
+<main id="lab" class="cooling">
+  <div id="chamber-panel" hidden>
+    <div class="tabs" id="beam-tabs" role="group" aria-label="Choose a beam">
+      <button type="button">Beam 1 <span class="ok"></span></button>
+      <button type="button">Beam 2 <span class="ok"></span></button>
+      <button type="button">Beam 3 <span class="ok"></span></button>
+    </div>
+    <svg class="chamber" id="chamber" viewBox="0 0 520 462" role="img" aria-label="The science chamber. Beams 1 and 2 cross level with the coils. Beam 3 goes up through the middle of both coils. Each beam is sent back by a mirror."></svg>
+    <div class="knobs" id="plates">
+      <div><label for="dial">Input plate angle <output id="o-dial"></output></label><input id="dial" type="range" min="0" max="180" step="1"></div>
+      <label class="check"><input type="checkbox" id="plate"> Quarter-wave plate in front of the retro mirror</label>
+    </div>
+    <div class="pads">
+      <div><h3 id="pad-a-title"></h3><canvas id="pad-a" tabindex="0"></canvas><p id="pad-a-note"></p></div>
+      <div><h3 id="pad-b-title"></h3><canvas id="pad-b" tabindex="0"></canvas><p id="pad-b-note"></p></div>
+    </div>
+  </div>
+
+  <div id="mot-panel" hidden>
+    <canvas id="cloud" role="img" aria-label="Camera view of the atoms at the centre of the chamber"></canvas>
+    <canvas id="curve" role="img" aria-label="Number of trapped atoms over the last 20 seconds"></canvas>
+    <div class="readings"><span>Trapped atoms <b id="r-atoms"></b></span><span>Your best <b id="r-best"></b></span></div>
+    <div class="knobs" id="mot-knobs">
+      <label class="check"><input type="checkbox" id="coils"> Coils on</label>
+      <label class="check"><input type="checkbox" id="repump-on"> Repump light on</label>
+      <div><label for="gradient">Field gradient <output id="o-gradient"></output></label><input id="gradient" type="range" min="1" max="30" step="0.5"></div>
+      <div><label for="detuning">Cooling laser detuning <output id="o-detuning"></output></label><input id="detuning" type="range" min="-40" max="20" step="0.5"></div>
+    </div>
+    <section id="ending" hidden>
+      <h2>You made a MOT</h2>
+      <p>You held two lasers to within a few parts in a billion of the right colour, crossed six passes of light at one point and gave them the right polarisation. Together they stopped atoms arriving at up to about 16 metres per second, and gathered them into a cloud a few millimetres across.</p>
+      <p>In a lab, this is where the experiments begin. Clouds like this one are the starting point for atomic clocks and for sensors that measure gravity and rotation.</p>
+    </section>
+  </div>
+
+  <div id="laser-panel">
+    <div class="tabs" role="group" aria-label="Choose a laser">
+      <button type="button" class="cooling" id="tab-cooling">Cooling laser <span class="ok"></span></button>
+      <button type="button" class="repump" id="tab-repump">Repump laser <span class="ok"></span></button>
+    </div>
+
+    <svg class="bench" id="bench" viewBox="0 0 480 138" role="img" aria-label="Saturated absorption setup: the laser passes an isolator, a beam splitter and a rubidium cell, then a mirror sends it back through the cell to a photodiode.">
+      <path class="beam" d="M84 42H446M206 42V100"/>
+      <g id="box"><path class="wire" d="M188 108H98M45 94V66"/><rect class="kit" x="4" y="94" width="94" height="32" rx="4"/><text x="51" y="115">Lock box</text></g>
+      <rect class="kit" x="6" y="20" width="78" height="44" rx="4"/>
+      <rect class="kit" x="112" y="28" width="52" height="28" rx="4"/>
+      <rect class="kit" x="190" y="26" width="32" height="32"/><path d="M190 58 222 26" stroke="currentColor" stroke-width="1.5"/>
+      <rect class="kit" x="254" y="22" width="112" height="40" rx="12"/>
+      <rect id="glow" x="254" y="22" width="112" height="40" rx="12" opacity="0"/>
+      <rect class="kit" x="396" y="22" width="7" height="40"/>
+      <rect x="446" y="18" width="8" height="48" fill="currentColor"/>
+      <path class="kit" d="M188 100h36a18 18 0 0 1-36 0z"/>
+      <text x="45" y="47">ECDL</text><text x="138" y="80">Isolator</text><text x="238" y="18">PBS</text>
+      <text x="310" y="84">Rb cell</text><text x="399" y="84">λ/4</text><text x="450" y="84">Mirror</text><text x="276" y="120">Photodiode</text>
+    </svg>
+
+    <div class="scope">
+      <canvas id="scope" tabindex="0" role="slider" aria-label="Oscilloscope cursor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></canvas>
+    </div>
+    <div class="readings">
+      <span>Wavemeter <b id="r-wl"></b></span><span>Scan covers <b id="r-span"></b></span><span id="r-hop"></span>
+    </div>
+
+    <fieldset class="lockbox" id="lockbox">
+      <legend>Lock box</legend>
+      <div class="knobs">
+        <fieldset>
+          <legend>Polarity</legend>
+          <div class="polarity">
+            <label><input type="radio" name="polarity" value="1"> Normal</label>
+            <label><input type="radio" name="polarity" value="-1"> Inverted</label>
+          </div>
+        </fieldset>
+        <div><label for="gain">Gain <output id="o-gain"></output></label><input id="gain" type="range" min="0" max="100" step="1"></div>
+        <div><label for="trim">Error offset <output id="o-trim"></output></label><input id="trim" type="range" min="-2" max="2" step="0.02"></div>
+      </div>
+    </fieldset>
+
+    <div class="knobs" id="scan-knobs">
+      <div><label for="offset">Piezo offset <output id="o-offset"></output></label><input id="offset" type="range" min="15" max="85" step="0.1"></div>
+      <div><label for="fine">Piezo fine <output id="o-fine"></output></label><input id="fine" type="range" min="-1.5" max="1.5" step="0.005"></div>
+      <div><label for="current">Laser current <output id="o-current"></output></label><input id="current" type="range" min="80" max="120" step="0.1"></div>
+      <div><label for="width">Scan width <output id="o-width"></output></label><input id="width" type="range" min="0" max="1" step="0.005"></div>
+    </div>
+
+  </div>
+
+  <aside>
+    <div class="goal">
+      <h2 id="task-title"></h2>
+      <p id="task"></p>
+    </div>
+    <section class="act">
+      <div class="row"><button class="btn main" id="mark" type="button">This is the line</button><button class="btn" id="next" type="button">Go to locking</button></div>
+      <progress id="hold" max="8" value="0" aria-label="Time the lock has held"></progress>
+      <div id="say" role="status"></div>
+    </section>
+    <section>
+      <h2>Hints</h2>
+      <ol id="hints"></ol>
+      <div class="row"><button class="btn" id="hint" type="button">Show a hint</button></div>
+    </section>
+    <div id="status-panel" hidden>
+      <h2 id="status-title"></h2>
+      <ul id="status"></ul>
+    </div>
+    <div id="levels-panel">
+      <h2>Rb-85 energy levels</h2>
+      <svg class="levels" viewBox="0 0 320 290" role="img" aria-label="Rubidium 85 D2 levels. Cooling goes from F=3 to F prime 4. Repump goes from F=2 to F prime 3.">
+        <g id="levels"></g>
+      </svg>
+      <p class="small">Gaps in MHz. Not drawn to scale.</p>
+    </div>
+  </aside>
+</main>
+
+<details id="why">
+  <summary>The real physics</summary>
+  <div data-stage="1">
+    <p>An atom only absorbs light of very particular colours. The two lasers here are external cavity diode lasers (ECDLs), whose colour can be adjusted finely. To find the right one, each laser is swept across a range of colours through a glass cell of rubidium, and a photodiode records how much light gets through.</p>
+    <p>F labels the energy levels of the atom. Levels with a dash, such as F′=4, are the excited ones it jumps to when it absorbs light.</p>
+    <p>Atoms in the warm cell move in all directions, so the Doppler effect smears each dip over about 500 MHz. Sending the beam back through the cell fixes this. Only atoms that are hardly moving along the beam meet both passes at the same frequency. The first pass uses them up, the second is absorbed less, and a narrow peak appears inside the dip. This is saturated absorption spectroscopy.</p>
+    <p>Extra peaks, called crossovers, appear halfway between each pair of transitions. There, moving atoms see one pass shifted onto one transition and the other pass shifted onto the other. They are often the strongest peaks.</p>
+    <p>The laser's colour depends on both the piezo, which moves a grating, and the current. If they drift too far apart, the laser jumps to another mode and the frequency leaps.</p>
+    <p class="small">Line positions and strengths are published rubidium values, for a cell of natural rubidium (72% Rb-85, 28% Rb-87). Peak sizes and the laser's tuning are simplified.</p>
+  </div>
+  <div data-stage="2">
+    <p>A laser drifts with every change in temperature and every knock to the table. To stay on the line, it needs a signal that says which way it has moved.</p>
+    <p>The top of a peak can't tell you, as the light drops on both sides. So the frequency is wobbled slightly and a lock-in amplifier measures the slope: positive on one side, negative on the other and zero at the top. That is the error signal.</p>
+    <p>The lock box feeds the error signal back to the laser. With the wrong polarity it pushes the laser away from the peak. With too little gain it can't keep up with knocks and drift. With too much, it overcorrects and the laser oscillates.</p>
+    <p class="small">The lock electronics are simplified, and run much slower than real ones so you can watch them work.</p>
+  </div>
+  <div data-stage="3">
+    <p>Each time an atom absorbs light, it gets a tiny push along the beam. To slow atoms moving in any direction, the light has to come from six directions.</p>
+    <p>Three beams are enough if each one is reflected straight back along its own path. The cooling and repump light travel together in all three. The chamber is pumped down to a vacuum, so the trapped atoms aren't knocked out by air.</p>
+    <p class="small">Each beam has one input mirror and one return mirror here. A real table has many more.</p>
+  </div>
+  <div data-stage="4">
+    <p>Slowing the atoms isn't enough to hold them in one place. The coils make a magnetic field that is zero in the middle and grows outwards, which shifts the atoms' energy levels. With the right circular light, an atom away from the centre absorbs more from the beam that pushes it back.</p>
+    <p>The field points the opposite way along the axis of the coils, so beam 3 needs the opposite handedness.</p>
+    <p>Reflection reverses handedness, which would cancel the trapping. Passing twice through a quarter-wave plate reverses it again. For circular light, the angle of that second plate makes no difference.</p>
+  </div>
+  <div data-stage="5">
+    <p>The cooling laser is set slightly below the transition, or red-detuned. An atom moving towards a beam sees that light shifted up to resonance, so it absorbs more from the beam it is moving into and slows down. Blue detuning does the reverse and heats the atoms.</p>
+    <p>About once in every few thousand scatters, an atom ends up in F=2 and stops seeing the cooling light. Without the repump laser, the whole cloud goes dark in a fraction of a second.</p>
+    <p class="small">Each moving dot follows a simplified version of the light force on a rubidium atom, slowed down 500 times. The atom number comes from the fastest atom the trap can stop, with simple estimates for losses. It shows the right trends, not an exact prediction for a real experiment.</p>
+  </div>
+</details>
+<footer>Made by <a href="https://www.atomicfocus.org/">AtomicMoz</a></footer>
+</div>
+
+<script id="physics">
+// All frequencies are in MHz, measured from the Rb-85 cooling transition (F=3 to F'=4).
+const COOLING_ABS = 384230406.373 - 1164.684;   // absolute frequency of that transition
+const GROUPS = [
+  // share = isotope abundance x share of atoms in this ground state. s = relative line strength.
+  // leak = chance the excited atom falls into the other ground state.
+  { iso: 87, F: 2, sigma: 214.6, share: .2783 * 5 / 8, lines: [{ Fp: 1, f: -1550.08, s: 1/20, leak: 5/6 }, { Fp: 2, f: -1393.14, s: 1/4, leak: 1/2 }, { Fp: 3, f: -1126.49, s: 7/10, leak: 0 }] },
+  { iso: 85, F: 3, sigma: 217.1, share: .7217 * 7 / 12, lines: [{ Fp: 2, f: -184.04, s: 5/63, leak: 7/9 }, { Fp: 3, f: -120.64, s: 5/18, leak: 4/9 }, { Fp: 4, f: 0, s: 9/14, leak: 0 }] },
+  { iso: 85, F: 2, sigma: 217.1, share: .7217 * 5 / 12, lines: [{ Fp: 1, f: 2822.32, s: 3/10, leak: 0 }, { Fp: 2, f: 2851.69, s: 7/18, leak: 2/9 }, { Fp: 3, f: 2915.09, s: 14/45, leak: 5/9 }] },
+  { iso: 87, F: 1, sigma: 214.6, share: .2783 * 3 / 8, lines: [{ Fp: 0, f: 5212.38, s: 1/6, leak: 0 }, { Fp: 1, f: 5284.60, s: 5/12, leak: 1/6 }, { Fp: 2, f: 5441.54, s: 5/12, leak: 1/2 }] }
+];
+const OPTICAL_DEPTH = 2, DIP = 1.6, HALF_WIDTH = 6;
+
+// Narrow peaks: every line, plus a crossover halfway between each pair.
+// Lines that empty the atoms into the other ground state make stronger peaks.
+const FEATURES = GROUPS.flatMap(g => {
+  const pump = l => l.s * (.35 + 1.5 * l.leak), out = [];
+  g.lines.forEach((a, i) => g.lines.slice(i).forEach(b => {
+    const moving = Math.exp(-(((a.f - b.f) / 2) ** 2) / (2 * g.sigma ** 2));
+    out.push({ g, a, b, f: (a.f + b.f) / 2, depth: a === b ? a.s * pump(a) : (a.s * pump(b) + b.s * pump(a)) * moving });
+  }));
+  return out;
+});
+
+function transmission(f) {
+  let od = 0;
+  for (const g of GROUPS) {
+    if (f < g.lines[0].f - 1300 || f > g.lines[2].f + 1300) continue;
+    let broad = 0, narrow = 0;
+    for (const l of g.lines) broad += l.s * Math.exp(-((f - l.f) ** 2) / (2 * g.sigma ** 2));
+    for (const k of FEATURES) if (k.g === g) narrow += k.depth / (1 + ((f - k.f) / HALF_WIDTH) ** 2);
+    od += g.share * OPTICAL_DEPTH * Math.max(0, broad - DIP * narrow);
+  }
+  return Math.exp(-od);
+}
+
+// The laser runs on the cavity mode nearest the colour its grating prefers.
+// Piezo and current move the two at different rates, which causes mode hops.
+const MODE_GAP = 5000;
+function laser(L, volts, mA) {
+  const cavity = 300 * (volts - 50) - 80 * (mA - 100) + L.cavity;
+  const grating = 100 * (volts - 50) - 600 * (mA - 100) + L.grating;
+  const mode = Math.round((grating - cavity) / MODE_GAP);
+  return { f: cavity + mode * MODE_GAP, mode };
+}
+const LASERS = {
+  cooling: { cavity: 600, grating: 1200, target: 0, start: { offset: 35, fine: 0, current: 96, width: 1 } },
+  repump: { cavity: -1100, grating: 400, target: 2915.09, start: { offset: 60, fine: 0, current: 104, width: 1 } }
+};
+const scanVolts = w => .5 * 60 ** w;            // 0.5 V to 30 V
+
+const nameLine = k => k.a === k.b ? `F=${k.g.F} → F′=${k.a.Fp}` : `crossover of F′=${k.a.Fp} and F′=${k.b.Fp}`;
+
+// What the player has marked: { ok, text }
+function judge(which, f, span) {
+  const g = GROUPS.find(g => f > g.lines[0].f - 450 && f < g.lines[2].f + 450);
+  const want = which === "cooling" ? 3 : 2;
+  if (!g) return { ok: false, text: "Nothing is absorbing there. Move the cursor onto one of the dips." };
+  if (g.iso === 87) return { ok: false, text: "That dip is rubidium-87, the other isotope in the cell. You need rubidium-85." };
+  if (g.F !== want) return { ok: false, text: `That dip is Rb-85, but it starts from F=${g.F}. This laser needs atoms in F=${want}.` };
+  if (span > 1500) return { ok: false, text: "Right dip. Now reduce the scan width until you can see the narrow peaks inside it." };
+  const k = FEATURES.filter(k => k.g === g).sort((a, b) => Math.abs(a.f - f) - Math.abs(b.f - f))[0];
+  if (Math.abs(k.f - f) > Math.max(6, span * .012)) return { ok: false, text: "Right dip, but there is no narrow peak at the cursor. Put it on top of a peak." };
+  if (k.a === k.b && k.f === LASERS[which].target) return { ok: true, text: `${nameLine(k)} found.` };
+  if (k.a !== k.b) return { ok: false, text: `That peak is the ${nameLine(k)}. It sits halfway between them and isn't a real transition.` };
+  return { ok: false, text: `That is ${nameLine(k)}. It's a real transition, but not the one this laser needs.` };
+}
+// ---- Part 2: locking ----
+// The laser is wobbled by a few MHz and a lock-in compares the two sides. The result
+// follows the slope of the signal: zero on top of a peak, with opposite signs each side.
+const WOBBLE = 3, ERROR_SCALE = 180;            // MHz, and volts per unit slope
+const errorAt = f => ERROR_SCALE * (transmission(f + WOBBLE) - transmission(f - WOBBLE)) / (2 * WOBBLE);
+const LOCK_BOX = { cooling: { wiring: -1, stray: 1.1 }, repump: { wiring: 1, stray: -.65 } };   // what the player has to correct
+const gainOf = g => 2 * 200 ** (g / 100);       // slider 0-100 to MHz per second per volt
+const HOLD = 8, KNOCK = 4, STEP = 1 / 240, DELAY = 5;
+
+// One locked laser. set = { polarity, gain, offset }, read live so the knobs work while it runs.
+function servo(which, f0, set, random = Math.random) {
+  const box = LOCK_BOX[which], late = Array(DELAY).fill(0), recent = [];
+  const noise = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  let drift = 0, hum = 0, push = 0;
+  const S = {
+    f: f0, t: 0, volts: 0,
+    step() {
+      S.t += STEP;
+      drift += 1.5 * STEP + 2 * Math.sqrt(STEP) * noise();
+      hum += -20 * hum * STEP + 5 * Math.sqrt(STEP) * noise();
+      const k = S.t - KNOCK, knock = k > 0 ? 6 * Math.sin(4 * Math.PI * k) * Math.exp(-k / .4) : 0;
+      S.f = f0 + drift + hum + knock + push;
+      S.volts = set.polarity * box.wiring * errorAt(S.f) + box.stray + set.offset;
+      late.push(Math.max(-3, Math.min(3, S.volts)));
+      push += gainOf(set.gain) * late.shift() * STEP;
+      recent.push(S.f); if (recent.length > 360) recent.shift();
+    },
+    lost: () => Math.abs(S.f - f0) > 150,
+    settle() { S.t = HOLD; },                   // skip the test, for a laser locked earlier
+    // what happened over the last 1.5 seconds
+    verdict() {
+      const mean = recent.reduce((a, b) => a + b, 0) / recent.length;
+      const sd = Math.sqrt(recent.reduce((a, b) => a + (b - mean) ** 2, 0) / recent.length);
+      const target = LASERS[which].target, off = mean - target;
+      const k = FEATURES.slice().sort((a, b) => Math.abs(a.f - mean) - Math.abs(b.f - mean))[0];
+      const out = (code, text) => ({ ok: code === "ok", code, text, mean, sd });
+      if (set.polarity * box.wiring < 0) return out("polarity", "The feedback pushed the laser away from the peak instead of towards it. Switch the polarity.");
+      if (S.lost() && gainOf(set.gain) > 100) return out("high", "The laser oscillated so hard that it lost the lock. The gain is too high.");
+      if (S.lost()) return out("lost", "The laser wandered off and lost the lock. Start closer to the peak, check the offset, or use more gain.");
+      if (sd > 1.8) return gainOf(set.gain) > 60 ? out("high", "The laser is oscillating around the peak. The gain is too high.") : out("low", "The laser wandered too much when it was disturbed. The gain is too low.");
+      if (Math.abs(off) <= .8) return out("ok", "Locked to " + nameLine(k) + ".");
+      if (Math.abs(off) < 8 && gainOf(set.gain) < 10) return out("low", "The laser drifted and the lock was too weak to pull it back. The gain is too low.");
+      if (Math.abs(off) < 8) return out("offset", `It held, but ${Math.abs(off).toFixed(1)} MHz ${off > 0 ? "above" : "below"} the line. Adjust the offset until the error signal crosses zero under the top of the peak.`);
+      if (Math.abs(k.f - mean) < 5) return out("wrong", `It held, but on the wrong peak: ${nameLine(k)}. Unlock and move the lock point.`);
+      return out("lost", "The laser slipped off the peak. Put the lock point on the peak and check the offset and gain.");
+    }
+  };
+  return S;
+}
+
+// ---- Part 3: three beams, each sent back on itself ----
+// Sizes are in mm. 'aim' is where a beam crosses the chamber centre, set by its input mirror.
+// 'retro' is the retro mirror's tilt in the same units. The mirrors are equally far from the centre,
+// so a tilt error moves the returning beam by 2x at the centre and 4x back at the input iris.
+const CLOSE = 1;
+const irisSpot = b => [0, 1].map(i => 4 * (b.aim[i] - b.retro[i]));
+const returnAtCentre = b => [0, 1].map(i => b.aim[i] + 2 * (b.aim[i] - b.retro[i]));
+const retroFor = (aim, iris) => [0, 1].map(i => aim[i] - iris[i] / 4);
+const size = v => Math.hypot(v[0], v[1]);
+const aimOk = b => size(b.aim) <= CLOSE, returnOk = b => size(irisSpot(b)) <= CLOSE;
+const aligned = b => aimOk(b) && returnOk(b);
+
+// Quarter-wave plates. 'zero' is the dial reading where the plate lines up with the incoming light.
+// 'need' is the handedness the coils call for: the field reverses along the coil axis, so beam 3 differs.
+const BEAMS = [
+  { name: "Beam 1", aim: [6, -5], iris: [-7, 5], zero: 12, need: 1 },
+  { name: "Beam 2", aim: [-7, 4], iris: [8, 6], zero: 160, need: 1 },
+  { name: "Beam 3", aim: [4, 7], iris: [-5, -8], zero: 31, need: -1 }
+];
+// +1 is fully right-handed, -1 fully left-handed, 0 is linear
+const handed = (i, dial) => Math.sin(2 * (dial - BEAMS[i].zero) * Math.PI / 180);
+// A mirror flips handedness. Two trips through a quarter-wave plate flip it back, at any plate angle.
+const handedBack = (i, dial, plate) => (plate ? 1 : -1) * handed(i, dial);
+// +1: atoms on both sides are pushed to the centre. 0: no pull either way. -1: pushed out.
+const pull = (i, b) => BEAMS[i].need * (handed(i, b.dial) + handedBack(i, b.dial, b.plate)) / 2;
+const pullOk = (i, b) => pull(i, b) >= .99;
+
+// ---- Part 4: the trap ----
+// Units: mm, ms, MHz and G/cm, so speeds in mm/ms are also in m/s.
+const LINEWIDTH = 6.0666, TOP_PUSH = 114.8, BEAM_RADIUS = 5, LIGHT = 2;     // LIGHT = intensity / saturation, per pass
+// How strongly one pass is scattered when it is this far from resonance. All six passes share the atom.
+const scatter = off => LIGHT / (1 + 6 * LIGHT + 4 * (off / LINEWIDTH) ** 2);
+// Acceleration along one beam axis, at position p and speed u. 'field' is the gradient along that axis.
+function accel(p, u, detuning, field) {
+  const shift = u / .78024 + .14 * field * p;     // Doppler shift plus Zeeman shift
+  return TOP_PUSH * (scatter(detuning - shift) - scatter(detuning + shift));
+}
+function caught(speed, detuning, field) {
+  let p = -BEAM_RADIUS, u = speed;
+  for (let t = 0; t < 12 && p <= BEAM_RADIUS; t += .005) { u += accel(p, u, detuning, field) * .005; if (u <= 0) return true; p += u * .005; }
+  return p <= BEAM_RADIUS;
+}
+function captureSpeed(detuning, gradient) {       // the fastest atom the trap can stop
+  if (detuning >= 0 || gradient <= 0) return 0;
+  let a = 0, b = 60;
+  for (let i = 0; i < 13; i++) { const m = (a + b) / 2; caught(m, detuning, gradient / 2) ? a = m : b = m; }
+  return a;
+}
+// Loading from a vapour goes as the fourth power of capture speed. A weak field barely holds the cloud,
+// and a strong one squeezes it until atoms knock each other out. Those two factors are approximate.
+const loading = (d, g) => captureSpeed(d, g) ** 4 * (1 - Math.exp(-((g / 4) ** 2))) / (1 + (g / 25) ** 2);
+const BEST = (() => { let m = 0; for (let d = -24; d <= -8; d++) for (let g = 6; g <= 24; g++) m = Math.max(m, loading(d, g)); return m; })();
+const tuning = (d, g) => Math.min(1, loading(d, g) / BEST);
+const overlap = list => list.reduce((q, b) => q * Math.exp(-(size(b.aim) ** 2 + size(returnAtCentre(b)) ** 2) / (2 * BEAM_RADIUS ** 2)), 1);
+const purity = list => list.reduce((q, b, i) => q * Math.max(0, pull(i, b)), 1);
+const FULL = 1.3e8, GOAL = 1e8, LOAD_TIME = 2.5;  // atoms, atoms, seconds
+
+// What the cloud does now: how many atoms it heads for, how quickly, and why
+function trapState(set, list) {
+  const clear = (why, tau, spread) => ({ why, target: 0, tau, spread });
+  if (!set.repump) return clear("dark", .15, 0);
+  if (set.detuning >= 0) return clear("blue", .25, 25);
+  if (!set.coils) return clear("nocoils", 1.2, 3);
+  const target = FULL * tuning(set.detuning, set.gradient) * overlap(list) * purity(list);
+  return { why: target < 2e6 ? "weak" : "trap", target, tau: LOAD_TIME, spread: 0 };
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+const TEXT = {
+  cooling: {
+    title: "Find the cooling line", short: "F=3 → F′=4",
+    task: "This laser will slow the atoms, but only at exactly the right colour. The trace shows how much light gets through a cell of rubidium, so each dip is a colour the atoms absorb. Find the Rb-85 line F=3 → F′=4, put the cursor on it, then press the button.",
+    hints: ["Scan wide and count the dips. From low to high frequency (left to right) they are Rb-87, Rb-85 F=3, Rb-85 F=2, then Rb-87 again. The frequency leaps at a mode hop, so only count dips on one side of it. Changing the current moves the hop.",
+      "You want the deepest dip. Centre it with the piezo offset, then reduce the scan width to about 400 MHz.",
+      "F′=4 is the highest energy level, so its peak is the one furthest to the right. The taller peak just to its left is a crossover."]
+  },
+  repump: {
+    title: "Find the repump line", short: "F=2 → F′=3",
+    task: "Some atoms fall into F=2, where the cooling laser can't reach them. This laser brings them back. Find the Rb-85 line F=2 → F′=3.",
+    hints: ["The mode hop is in the way. Lower the laser current a few mA until the jump moves off the part you need.",
+      "You want the second Rb-85 dip, about 3 GHz to the right of the deepest one. Centre it, then reduce the scan width to about 250 MHz.",
+      "The excited levels are closer together here, so the peaks crowd. F′=3 is the furthest to the right, about 32 MHz above the tallest peak, which is a crossover."]
+  }
+};
+const LOCK_TEXT = {
+  cooling: {
+    title: "Lock the cooling laser",
+    task: "Lasers drift, so each one needs a lock to hold it on its line. The lower trace is the error signal, which tells the lock which way to push. Put the cursor (your lock point) on F=3 → F′=4, set the lock box, then press Lock. The laser must hold for 8 seconds.",
+    hints: ["The laser settles where the error signal crosses zero going down, from left to right. If it goes up through zero at your peak, switch the polarity.",
+      "Off the peaks, electronics can add an unwanted voltage. Move the error offset until the signal crosses the dashed zero line directly under the top of your peak.",
+      "Gain of about 40 to 60 works well. Much lower and a knock moves the laser. Much higher and it oscillates."]
+  },
+  repump: {
+    title: "Lock the repump laser",
+    task: "Do the same for F=2 → F′=3. This laser has its own lock box, and it isn't wired the same way. Hold it for 8 seconds.",
+    hints: ["Check the direction first: the error signal must cross zero going down, from left to right, at your peak.",
+      "The peaks are close together here. Reduce the scan width to about 250 MHz and make sure you're on the one furthest to the right.",
+      "Set the error offset so the signal crosses zero directly under the top of your peak. Then use a gain of about 50."]
+  }
+};
+const BEAM_TEXT = {
+  3: {
+    title: "Align the beams",
+    task: "Three beams carry both colours of light into the chamber, and a mirror sends each one back. Make all six passes cross at the centre, where the atoms will be trapped.",
+    hints: ["Start with the left view. Drag the spot onto the cross, so the beam goes through the chamber centre.",
+      "Then use the right view. Drag the returning spot into the iris hole, so the beam goes back the way it came.",
+      "Do them in that order. Moving the input mirror also moves the returning beam, four times as far."]
+  },
+  4: {
+    title: "Set the polarisation",
+    task: "The light arrives linearly polarised. Turn each input plate to make it circular, with the handedness that pulls atoms to the centre from both sides.",
+    hints: ["The light is circular when the ellipse becomes a circle, 45° from the plate angles that leave it as a straight line.",
+      "A mirror reverses handedness, so the two passes cancel out. Put a quarter-wave plate in front of each retro mirror. Its angle doesn't matter.",
+      "Each plate has two circular settings, 90° apart, with opposite handedness. If the arrows point outwards, use the other one. Beam 3 needs the opposite handedness to beams 1 and 2."]
+  },
+  5: {
+    title: "Make the MOT",
+    task: "Turn on the repump light and the coils. Then tune the field gradient and the detuning, which is how far the cooling laser sits from its line. Trap 100 million atoms.",
+    hints: ["You need both: the repump keeps atoms bright, and the coils give the trap a centre.",
+      "Detune the cooling laser to the red, which is negative. Try 2 to 3 linewidths, where one linewidth is 6 MHz.",
+      "A gradient of 10 to 15 G/cm works well. If you're still short, go back and centre the beams more exactly."]
+  }
+};
+const SAMPLES = 1200;
+let which, stage = 1, held = { cooling: null, repump: null }, knocked = false, state, trace = [], span = 0, hops = [], low = 0, high = 1;
+
+function fresh() {
+  const one = L => ({ ...L.start, found: false, hints: 0, cursor: null, say: "", good: false,
+    locked: false, polarity: 1, gain: 10, trim: 0, hints2: 0, say2: "", good2: false });
+  return { cooling: one(LASERS.cooling), repump: one(LASERS.repump) };
+}
+const clampNum = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+function load() {
+  const s = fresh();
+  try {
+    const old = JSON.parse(store.get("mot-lab-1")) || {};
+    for (const k in s) if (old[k]) {
+      s[k].offset = clampNum(old[k].offset, 15, 85, s[k].offset); s[k].fine = clampNum(old[k].fine, -1.5, 1.5, 0);
+      s[k].current = clampNum(old[k].current, 80, 120, s[k].current); s[k].width = clampNum(old[k].width, 0, 1, 1);
+      s[k].found = old[k].found === true; s[k].hints = clampNum(old[k].hints, 0, 3, 0);
+      s[k].locked = s[k].found && old[k].locked === true; s[k].polarity = old[k].polarity === -1 ? -1 : 1; s[k].hints2 = clampNum(old[k].hints2, 0, 3, 0);
+      s[k].gain = clampNum(old[k].gain, 0, 100, 10); s[k].trim = clampNum(old[k].trim, -2, 2, 0);
+    }
+  } catch {}
+  return s;
+}
+const save = () => store.set("mot-lab-1", JSON.stringify(state));
+
+// Work out the whole scan. Runs only when a control moves.
+function scan() {
+  const s = state[which], w = scanVolts(s.width), mid = s.offset + s.fine;
+  trace = []; hops = [];
+  for (let i = 0; i < SAMPLES; i++) {
+    const { f, mode } = laser(LASERS[which], mid + (i / (SAMPLES - 1) - .5) * w, s.current);
+    if (i && mode !== trace[i - 1].mode) hops.push(i);
+    trace.push({ f, mode, t: transmission(f) });
+  }
+  span = 300 * w;
+  // like a scope's auto scale, but never so close that it only shows noise
+  low = Math.min(...trace.map(p => p.t)); high = Math.max(low + .1, ...trace.map(p => p.t));
+  if (stage === 2) {
+    const sign = s.polarity * LOCK_BOX[which].wiring;
+    for (const p of trace) p.e = sign * errorAt(p.f) + LOCK_BOX[which].stray + s.trim;
+  }
+  if (s.cursor !== null) s.cursor = indexOf(s.cursorF);
+}
+function indexOf(f) {
+  let best = null, gap = span / SAMPLES * 1.5;
+  trace.forEach((p, i) => { const d = Math.abs(p.f - f); if (d < gap) { gap = d; best = i; } });
+  return best;
+}
+function setCursor(i, snap) {
+  const s = state[which];
+  i = Math.min(SAMPLES - 1, Math.max(0, Math.round(i)));
+  if (snap && span < 1500) {      // settle on a peak that is close by on the screen
+    const near = FEATURES.map(k => indexOf(k.f)).filter(j => j !== null && Math.abs(j - i) < 16).sort((a, b) => Math.abs(a - i) - Math.abs(b - i));
+    if (near.length) i = near[0];
+  }
+  s.cursor = i; s.cursorF = trace[i].f;
+  $("scope").setAttribute("aria-valuenow", Math.round(i / SAMPLES * 100));
+  $("scope").setAttribute("aria-valuetext", `${Math.round(i / SAMPLES * 100)}% across, signal ${Math.round(trace[i].t * 100)}%`);
+}
+
+// ---- drawing ----
+const cv = $("scope"), ctx = cv.getContext("2d");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const PAD = 26;
+function draw(now) {
+  const two = stage === 2, live = two && held[which];
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const X = i => i / (SAMPLES - 1) * W, top = PAD + 10, base = two ? H * .5 : H - PAD - 10, Y = t => base - (t - low) / (high - low) * (base - top),
+    zero = H * .77, E = v => zero - Math.max(-4.5, Math.min(4.5, v)) / 4.5 * H * .2,
+    XF = f => W / 2 + (f - trace[SAMPLES / 2].f) / span * W;
+  const s = state[which], colour = which === "cooling" ? "#ff7085" : "#ffb454";
+  ctx.font = '13px "Segoe UI", system-ui, sans-serif';
+  ctx.strokeStyle = "#1d3048"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 1; i < 10; i++) { ctx.moveTo(W * i / 10, 0); ctx.lineTo(W * i / 10, H); }
+  for (let i = 1; i < 6; i++) { ctx.moveTo(0, H * i / 6); ctx.lineTo(W, H * i / 6); }
+  ctx.stroke();
+
+  // the jump in frequency at each mode hop
+  ctx.fillStyle = "#a0b0c0"; ctx.strokeStyle = "#a0b0c0"; ctx.textAlign = "left";
+  for (const h of hops) {
+    ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(X(h), 24); ctx.lineTo(X(h), H); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = X(h) > W - 90 ? "right" : "left"; ctx.fillText("mode hop", X(h) + (X(h) > W - 90 ? -6 : 6), H - 10);
+  }
+
+  ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
+  trace.forEach((p, i) => {
+    const y = Y(p.t + (Math.random() - .5) * .006);
+    i && !hops.includes(i) ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y);
+  });
+  ctx.stroke();
+
+  if (two) {
+    ctx.strokeStyle = "#a0b0c0"; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(0, zero); ctx.lineTo(W, zero); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 2; ctx.beginPath();
+    trace.forEach((p, i) => { const y = E(p.e + (Math.random() - .5) * .06); i && !hops.includes(i) ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); });
+    ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillStyle = "#8fd3ff"; ctx.fillText("error signal", W - 8, H - 10); ctx.fillStyle = colour; ctx.fillText("photodiode", W - 8, H * .57);
+  }
+
+  // a line already found stays labelled
+  if (s.found) {
+    const i = indexOf(LASERS[which].target);
+    if (i !== null) {
+      ctx.fillStyle = "#7bd6a6"; ctx.textAlign = X(i) > W - 60 ? "right" : X(i) < 60 ? "left" : "center";
+      ctx.fillText("✓ " + TEXT[which].short, X(i), Y(trace[i].t) - 14);
+    }
+  }
+  if (live) {
+    const x = XF(live.f);
+    ctx.strokeStyle = s.locked ? "#7bd6a6" : "#e6edf2"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.fillStyle = "#fff";
+    for (const y of [Y(transmission(live.f)), E(live.volts)]) { ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); }
+  } else if (s.cursor !== null) {
+    const x = X(s.cursor), y = Y(trace[s.cursor].t);
+    ctx.strokeStyle = "#e6edf2"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke();
+    if (two) { ctx.beginPath(); ctx.arc(x, E(trace[s.cursor].e), 6, 0, 7); ctx.stroke(); }
+  } else if (!s.found || two) {
+    ctx.fillStyle = "#a0b0c0"; ctx.textAlign = "center"; ctx.fillText("Click or drag here to place the cursor", W / 2, 18);
+  }
+
+  // the sweep: a bright spot, with the cell glowing when atoms absorb
+  let glow = 1 - trace[SAMPLES / 2].t;
+  if (live) glow = 1 - transmission(live.f);
+  else if (!calm.matches) {
+    const i = Math.floor((now % 2400) / 2400 * SAMPLES), p = trace[i];
+    ctx.fillStyle = "#fff";
+    for (const y of two ? [Y(p.t), E(p.e)] : [Y(p.t)]) { ctx.beginPath(); ctx.arc(X(i), y, 3.5, 0, 7); ctx.fill(); }
+    glow = 1 - p.t;
+  }
+  $("glow").setAttribute("opacity", (glow * 1.3).toFixed(2));
+}
+let frameId = 0, before = 0;
+function frame(now) {
+  frameId = 0;
+  if (stage === 5) {
+    runMot(Math.min(.1, (now - before) / 1000)); before = now;
+    drawMot(); redraw();
+    return;
+  }
+  if (stage >= 3) return;
+  const running = stage === 2 && held[which];
+  if (running) advance(Math.min(.1, (now - before) / 1000));
+  before = now;
+  draw(now);
+  if (!calm.matches || (stage === 2 && held[which])) redraw();
+}
+function redraw() { if (!frameId) frameId = requestAnimationFrame(frame); }
+calm.onchange = redraw;
+addEventListener("resize", redraw);
+
+// ---- locking ----
+function setOf(k) { const s = state[k]; return { get polarity() { return s.polarity; }, get gain() { return s.gain; }, get offset() { return s.trim; } }; }
+function advance(seconds) {
+  const S = held[which], s = state[which];
+  for (let n = Math.round(seconds / STEP); n > 0; n--) {
+    S.step();
+    if (s.locked) continue;
+    if (S.t >= KNOCK && !knocked) { knocked = true; $("say").textContent = "Someone slams the lab door…"; }
+    if (S.lost() || S.t >= HOLD) return finish(S.verdict());
+  }
+  $("hold").value = S.t;
+}
+function finish(v) {
+  const s = state[which];
+  s.good2 = v.ok; s.say2 = v.text; s.locked = v.ok;
+  if (v.ok) s.say2 += state.cooling.locked && state.repump.locked ? " Both lasers are locked. Next, send the light to the chamber." :
+    which === "cooling" ? " Now lock the repump laser." : " Now lock the cooling laser.";
+  else held[which] = null;
+  show(); save();
+}
+function unlock(k) { held[k] = null; state[k].locked = false; state[k].good2 = false; state[k].say2 = ""; }
+function engage() {
+  const s = state[which], bad = text => { s.say2 = text; s.good2 = false; show(); };
+  if (held[which]) { unlock(which); show(); save(); return; }
+  if (s.cursor === null) return bad("Place the lock point first: click or drag on the scope.");
+  if (span > 1500) return bad("Reduce the scan width until you can see the narrow peaks, then place the lock point.");
+  s.say2 = "Locked on. Hold it steady…"; s.good2 = false; knocked = false;
+  held[which] = servo(which, trace[s.cursor].f, setOf(which));
+  show();
+}
+function leaveUnfinished() { if (held[which] && !state[which].locked) unlock(which); }
+function goStage(n) {
+  leaveUnfinished(); if (n >= 3 && n !== stage) beam = 0; stage = n;
+  if (n === 5) { atoms = wide = 0; loadCurve = []; now5 = trapState(mot, beams.list); }
+  for (const k in state) if (n >= 2 && state[k].locked && !held[k]) { held[k] = servo(k, LASERS[k].target, setOf(k)); held[k].settle(); }
+  show();
+}
+
+// ---- page ----
+const mhz = v => v >= 1000 ? (v / 1000).toFixed(1) + " GHz" : Math.round(v) + " MHz";
+function show() {
+  showNav();
+  if (stage === 5) return showMot();
+  if (stage >= 3) return showBeams();
+  $("mark").hidden = false;
+  const s = state[which], two = stage === 2, t = (two ? LOCK_TEXT : TEXT)[which], on = two && held[which], both = state.cooling.found && state.repump.found;
+  $("lab").className = which;
+  for (const k in state) {
+    $("tab-" + k).setAttribute("aria-pressed", k === which);
+    $("tab-" + k).querySelector(".ok").textContent = two ? (state[k].locked ? "✓ locked" : "") : state[k].found ? "✓ found" : "";
+    $("arrow-" + k).classList.toggle("on", k === which);
+  }
+  for (const k of ["offset", "fine", "current", "width"]) $(k).value = s[k];
+  $("o-offset").textContent = s.offset.toFixed(1) + " V";
+  $("o-fine").textContent = (s.fine > 0 ? "+" : s.fine < 0 ? "−" : "") + Math.abs(s.fine * 1000).toFixed(0) + " mV";
+  $("o-current").textContent = s.current.toFixed(1) + " mA";
+  $("o-width").textContent = scanVolts(s.width).toFixed(1) + " V";
+  for (const k of ["offset", "fine", "current", "width"]) $(k).setAttribute("aria-valuetext", $("o-" + k).textContent);
+  scan();
+  $("r-wl").textContent = (299792458 / (COOLING_ABS + trace[SAMPLES / 2].f) * 1000).toFixed(3) + " nm";
+  $("r-span").textContent = mhz(span);
+  $("r-hop").textContent = hops.length ? "Mode hop in this scan" : "";
+  for (const k of ["offset", "fine", "current", "width"]) $(k).disabled = !!on;
+  $("gain").value = s.gain; $("trim").value = s.trim;
+  $("o-gain").textContent = s.gain; $("o-trim").textContent = (s.trim > 0 ? "+" : s.trim < 0 ? "−" : "") + Math.abs(s.trim).toFixed(2) + " V";
+  $("trim").setAttribute("aria-valuetext", $("o-trim").textContent);
+  document.querySelectorAll("[name=polarity]").forEach(r => r.checked = Number(r.value) === s.polarity);
+  $("lockbox").disabled = s.locked; $("lockbox").hidden = !two; $("box").style.display = two ? "" : "none";
+  $("bench").classList.toggle("held", !!on); $("scope").classList.toggle("two", two);
+  $("hold").hidden = !on || s.locked;
+  $("mark").textContent = !two ? "This is the line" : on ? "Unlock" : "Lock";
+  $("next").hidden = !canGo(stage + 1); $("next").textContent = two ? "Go to the chamber" : "Go to locking"; $("next").classList.remove("main");
+  $("task-title").textContent = t.title; $("task").textContent = t.task;
+  const say = two ? s.say2 || (s.locked ? "Locked and holding." : "Place the lock point, then press Lock.") : s.say || "Put the cursor on a peak, then press the button.";
+  if ($("say").textContent !== say) $("say").textContent = say;
+  $("say").className = (two ? s.good2 || s.locked : s.good) ? "good" : "";
+  showHints(t.hints, two ? s.hints2 : s.hints);
+  redraw();
+}
+for (const k of ["offset", "fine", "current", "width"]) $(k).oninput = e => { unlock(which); state[which][k] = Number(e.target.value); show(); save(); };
+// lock box knobs work while the lock is running, but that restarts the 8 seconds
+function lockKnob(k, v) { const S = held[which]; state[which][k] = v; if (S) { S.t = 0; knocked = false; } show(); save(); }
+for (const k of ["gain", "trim"]) $(k).oninput = e => lockKnob(k, Number(e.target.value));
+document.querySelectorAll("[name=polarity]").forEach(r => r.onchange = () => lockKnob("polarity", Number(r.value)));
+$("stage-1").onclick = () => goStage(1);
+$("stage-2").onclick = () => goStage(2);
+$("next").onclick = () => { goStage(stage + 1); scrollTo({ top: 0 }); };
+for (const k of ["cooling", "repump"]) $("tab-" + k).onclick = () => { leaveUnfinished(); which = k; show(); };
+$("hint").onclick = () => {
+  if (stage >= 3) { beams.hints[stage]++; show(); saveBeams(); return; }
+  state[which][stage === 2 ? "hints2" : "hints"]++; show(); save(); };
+$("mark").onclick = () => {
+  if (stage === 2) return engage();
+  const s = state[which];
+  const r = s.cursor === null ? { ok: false, text: "Place the cursor first: click or drag on the scope." } : judge(which, trace[s.cursor].f, span);
+  s.good = r.ok; s.say = r.text;
+  if (r.ok) {
+    s.found = true;
+    s.say += state.cooling.found && state.repump.found ? " You have both lines. Next, lock the lasers to them." :
+      which === "cooling" ? " Now switch to the repump laser." : " Now switch to the cooling laser.";
+  }
+  show(); save();
+};
+const at = e => { const b = cv.getBoundingClientRect(); return (e.clientX - b.left) / b.width * (SAMPLES - 1); };
+cv.onpointerdown = e => { if (stage === 2 && held[which]) return; cv.setPointerCapture(e.pointerId); setCursor(at(e), true); redraw(); };
+cv.onpointermove = e => { if (cv.hasPointerCapture(e.pointerId)) { setCursor(at(e), true); redraw(); } };
+cv.onkeydown = e => {
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+  if (!step || (stage === 2 && held[which])) return;
+  e.preventDefault();
+  setCursor((state[which].cursor ?? SAMPLES / 2) + step * (e.shiftKey ? 30 : 3)); redraw();
+};
+const root = document.documentElement;
+const labelTheme = () => $("theme").textContent = root.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+$("theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; store.set("theme", root.dataset.theme); labelTheme(); };
+$("restart").onclick = () => {
+  if ((state.cooling.found || state.repump.found) && !confirm("Start again? This clears everything you have done.")) return;
+  state = fresh(); beams = freshBeams(); beam = 0; saveBeams(); mot = freshMot(); saveMot(); held = { cooling: null, repump: null }; which = "cooling"; stage = 1; show(); save(); store.set("mot-lab-begun", ""); showIntro(true); scrollTo({ top: 0 });
+};
+
+// Energy levels
+(() => {
+  const up = { 4: 30, 3: 66, 2: 94, 1: 116 }, low = { 3: 206, 2: 262 };
+  let h = '<text x="4" y="20">5P₃/₂</text><text x="4" y="196">5S₁/₂</text>';
+  for (const [F, y] of Object.entries(up)) h += `<line x1="60" x2="240" y1="${y}" y2="${y}"/><text x="250" y="${y + 5}">F′=${F}</text>`;
+  for (const [F, y] of Object.entries(low)) h += `<line x1="60" x2="240" y1="${y}" y2="${y}"/><text x="250" y="${y + 5}">F=${F}</text>`;
+  [[52, "120.6"], [84, "63.4"], [109, "29.4"], [239, "3035.7"]].forEach(([y, t]) => h += `<text class="gap" x="54" y="${y}" text-anchor="end">${t}</text>`);
+  const arrow = (id, x, y1, y2, c) => `<g id="arrow-${id}" class="arrow" style="color:var(${c})"><path d="M${x} ${y1}V${y2 + 8}" stroke="currentColor"/><path d="M${x - 7} ${y2 + 12}L${x} ${y2 + 1}L${x + 7} ${y2 + 12}z" fill="currentColor" stroke="none"/><text x="${x + 10}" y="${160}" style="fill:currentColor">${id === "cooling" ? "Cooling" : "Repump"}</text></g>`;
+  h += arrow("cooling", 90, 206, 30, "--cool") + arrow("repump", 170, 262, 66, "--rep");
+  $("levels").innerHTML = h;
+})();
+
+// ---- the chamber: parts 3 and 4 ----
+let beams, beam = 0;
+const freshBeams = () => ({ hints: { 3: 0, 4: 0, 5: 0 }, list: BEAMS.map(b => ({ aim: [...b.aim], retro: retroFor(b.aim, b.iris), dial: b.zero, plate: false })) });
+function loadBeams() {
+  const out = freshBeams();
+  try {
+    const old = JSON.parse(store.get("mot-lab-3"));
+    out.list.forEach((b, i) => {
+      const o = old.list[i];
+      b.aim = b.aim.map((v, j) => clampNum(o.aim[j], -12, 12, v)); b.retro = b.retro.map((v, j) => clampNum(o.retro[j], -40, 40, v));
+      b.dial = clampNum(o.dial, 0, 180, b.dial); b.plate = o.plate === true;
+    });
+    for (const n of [3, 4, 5]) out.hints[n] = clampNum(old.hints[n], 0, 3, 0);
+  } catch {}
+  return out;
+}
+const saveBeams = () => store.set("mot-lab-3", JSON.stringify(beams));
+const allAligned = () => beams.list.every(aligned), allCircular = () => beams.list.every((b, i) => pullOk(i, b));
+const canGo = n => n === 1 || (n === 2 && state.cooling.found && state.repump.found) || (n >= 3 && state.cooling.locked && state.repump.locked && (n === 3 || (allAligned() && (n === 4 || allCircular()))));
+
+// a simple 3D view: beams 1 and 2 lie flat, beam 3 and the coil axis point up
+const flat = (x, y, z) => [260 + .866 * (x - y), 228 - .5 * (x + y) - z];
+const onBeam = (i, s, h, v) => i === 0 ? flat(s, -h, v) : i === 1 ? flat(h, s, v) : flat(.71 * (h + v), .71 * (v - h), s);
+const pt = p => p.map(n => n.toFixed(1)).join(" ");
+const disc = (i, s, r, cls) => `<polygon class="${cls}" points="${Array.from({ length: 28 }, (_, k) => pt(onBeam(i, s, r * Math.cos(k * Math.PI / 14), r * Math.sin(k * Math.PI / 14)))).join(" ")}"/>`;
+const seg = (cls, a, b) => `<path class="${cls}" d="M${pt(a)}L${pt(b)}"/>`;
+function drawChamber() {
+  const coil = z => `<ellipse class="coil" cx="260" cy="${228 - z}" rx="82" ry="47"/>`;
+  let h = `<circle class="body" cx="260" cy="228" r="112"/>` + coil(-58);
+  beams.list.forEach((b, i) => {
+    const M = 1.5, cap = v => Math.max(-14, Math.min(14, v)) * M, back = irisSpot(b).map(cap), far = b.aim.map(v => 2 * v * M), mid = b.aim.map(v => v * M);
+    h += `<g data-beam="${i}" class="${i === beam ? "chosen" : ""}">` + disc(i, -205, 15, "mirror") + disc(i, -112, 20, "glass") + disc(i, 112, 20, "glass") + disc(i, -160, 17, "glass")
+      + (b.plate ? disc(i, 155, 17, "glass") : "") + disc(i, 200, 19, "mirror")
+      + seg("pass", onBeam(i, -200, 0, 0), onBeam(i, 200, ...far)) + seg("back", onBeam(i, 200, ...far), onBeam(i, -200, ...back));
+    if (stage === 4) {
+      const p = pull(i, b);
+      if (Math.abs(p) > .05) for (const side of [-1, 1]) {
+        const long = 14 + 30 * Math.abs(p), a = side * (p > 0 ? 84 : 84 - long), e = side * (p > 0 ? 84 - long : 84), d = Math.sign(e - a) * 10;
+        h += `<path class="force ${p > 0 ? "" : "out"}" d="M${pt(onBeam(i, a, 0, 0))}L${pt(onBeam(i, e, 0, 0))}M${pt(onBeam(i, e - d, 9, 0))}L${pt(onBeam(i, e, 0, 0))}L${pt(onBeam(i, e - d, -9, 0))}"/>`;
+      }
+    }
+    h += "</g>";
+  });
+  h += coil(58) + '<text x="24" y="368">Beam 1</text><text x="442" y="368">Beam 2</text><text x="286" y="446">Beam 3</text><text class="quiet" x="162" y="352">Coils</text><text class="quiet" x="286" y="30">Retro mirror</text>';
+  $("chamber").innerHTML = h;
+}
+
+function padContext(id) {
+  const c = $(id), W = c.clientWidth, dpr = Math.min(2, devicePixelRatio || 1), x = c.getContext("2d");
+  c.width = c.height = Math.round(W * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [x, W];
+}
+const RANGE = 12;
+function spotPad(id, at, hole, good) {
+  const [x, W] = padContext(id), k = W / 2 / RANGE, cx = W / 2;
+  x.strokeStyle = "#1d3048"; x.beginPath();
+  for (let i = -10; i <= 10; i += 5) { x.moveTo(cx + i * k, 0); x.lineTo(cx + i * k, W); x.moveTo(0, cx + i * k); x.lineTo(W, cx + i * k); }
+  x.stroke();
+  x.strokeStyle = good ? "#7bd6a6" : "#e6edf2"; x.lineWidth = 2; x.beginPath();
+  if (hole) x.arc(cx, cx, 3.2 * k, 0, 7);
+  else { x.moveTo(cx - 4 * k, cx); x.lineTo(cx + 4 * k, cx); x.moveTo(cx, cx - 4 * k); x.lineTo(cx, cx + 4 * k); }
+  x.stroke();
+  // a spot that has left the view waits at the edge
+  const edge = RANGE - 1.5, p = at.map(v => Math.max(-edge, Math.min(edge, v))), sx = cx + p[0] * k, sy = cx - p[1] * k;
+  const g = x.createRadialGradient(sx, sy, 0, sx, sy, 2.6 * k);
+  g.addColorStop(0, "#ffd9df"); g.addColorStop(.35, "#ff7085"); g.addColorStop(1, "rgba(255,112,133,0)");
+  x.fillStyle = g; x.beginPath(); x.arc(sx, sy, 2.6 * k, 0, 7); x.fill();
+}
+function lightPad(id, hand, angle) {
+  const [x, W] = padContext(id), c = W / 2, R = W * .36, a = Math.abs(Math.cos(angle)) * R, b = Math.abs(Math.sin(angle)) * R;
+  x.strokeStyle = "#1d3048"; x.beginPath(); x.moveTo(0, c); x.lineTo(W, c); x.moveTo(c, 0); x.lineTo(c, W); x.stroke();
+  x.save(); x.translate(c, c); x.rotate(-angle);
+  x.strokeStyle = x.fillStyle = "#ff7085"; x.lineWidth = 3; x.beginPath(); x.ellipse(0, 0, a, b, 0, 0, 7); x.stroke();
+  if (Math.abs(hand) > .15) for (const s of [1, -1]) {     // arrowheads show which way the light turns
+    const d = hand > 0 ? 1 : -1, u = W * .035;
+    x.beginPath(); x.moveTo(s * a, s * d * u * 1.4); x.lineTo(s * a - u, -s * d * u * .6); x.lineTo(s * a + u, -s * d * u * .6); x.fill();
+  }
+  x.restore();
+}
+const handName = h => Math.abs(h) < .05 ? "Linear" : `${Math.abs(h) >= .99 ? "Circular" : "Elliptical"}, ${h > 0 ? "right" : "left"}-handed`;
+const offBy = v => size(v) <= CLOSE ? "On target" : size(v).toFixed(1) + " mm off";
+
+function showBeams() {
+  const b = beams.list[beam], t = BEAM_TEXT[stage], align = stage === 3, good = (q, i) => align ? aligned(q) : pullOk(i, q), all = align ? allAligned() : allCircular();
+  $("lab").className = "cooling";
+  [...$("beam-tabs").children].forEach((el, i) => { el.setAttribute("aria-pressed", i === beam); el.querySelector(".ok").textContent = good(beams.list[i], i) ? "✓" : ""; });
+  drawChamber();
+  for (const id of ["pad-a", "pad-b"]) {
+    $(id).classList.toggle("drag", align); $(id).tabIndex = align ? 0 : -1;
+    $(id).setAttribute("role", align ? "application" : "img");
+  }
+  if (align) {
+    const back = irisSpot(b);
+    spotPad("pad-a", b.aim, false, aimOk(b)); spotPad("pad-b", back, true, returnOk(b));
+    $("pad-a-title").textContent = "Chamber centre"; $("pad-b-title").textContent = "Return at the iris";
+    $("pad-a-note").textContent = offBy(b.aim); $("pad-b-note").textContent = offBy(back);
+    $("pad-a").setAttribute("aria-label", "Input mirror. Use the arrow keys to move the spot onto the cross. " + offBy(b.aim));
+    $("pad-b").setAttribute("aria-label", "Retro mirror. Use the arrow keys to move the returning spot into the hole. " + offBy(back));
+  } else {
+    const angle = (b.dial - BEAMS[beam].zero) * Math.PI / 180, h = handed(beam, b.dial), r = handedBack(beam, b.dial, b.plate);
+    lightPad("pad-a", h, angle); lightPad("pad-b", r, angle);
+    $("pad-a-title").textContent = "Light going in"; $("pad-b-title").textContent = "Light coming back";
+    $("pad-a-note").textContent = handName(h); $("pad-b-note").textContent = handName(r);
+    $("pad-a").setAttribute("aria-label", handName(h)); $("pad-b").setAttribute("aria-label", handName(r));
+    $("dial").value = b.dial; $("o-dial").textContent = b.dial + "°"; $("plate").checked = b.plate;
+  }
+  $("plates").hidden = align;
+  $("task-title").textContent = t.title; $("task").textContent = t.task;
+  $("mark").hidden = true; $("hold").hidden = true;
+  $("next").hidden = !all; $("next").textContent = align ? "Go to the wave plates" : "Make the MOT"; $("next").classList.add("main");
+  const name = BEAMS[beam].name, p = pull(beam, b);
+  const say = all ? (align ? "All six passes cross at the centre. Next, set the polarisation." : "Every beam now pulls atoms to the centre. Time to make the MOT.")
+    : align ? (!aimOk(b) ? `${name} misses the chamber centre. Drag its spot onto the cross.` : !returnOk(b) ? `${name} is centred. Now send it back through the iris.` : `${name} is aligned both ways. Choose another beam.`)
+    : Math.abs(handed(beam, b.dial)) < .05 ? `${name} is linearly polarised, so nothing pulls atoms to the centre. Turn its plate.`
+    : !b.plate ? `${name} comes back with the opposite handedness, so its two passes cancel. It needs a plate in front of the retro mirror.`
+    : p < 0 ? `${name} pushes atoms outwards. It has the wrong handedness.`
+    : pullOk(beam, b) ? `${name} pulls atoms in from both sides. Choose another beam.` : `${name} pulls atoms in, but weakly. Make the light fully circular.`;
+  if ($("say").textContent !== say) $("say").textContent = say;
+  $("say").className = all ? "good" : "";
+  $("status-title").textContent = align ? "The six passes" : "Pull towards the centre";
+  const rows = beams.list.flatMap((q, i) => align ? [[BEAMS[i].name + " in", aimOk(q), "Off centre"], [BEAMS[i].name + " back", returnOk(q), "Misses the iris"]]
+    : [[BEAMS[i].name, pullOk(i, q), Math.abs(pull(i, q)) < .05 ? "None" : pull(i, q) < 0 ? "Pushes out" : "Weak"]]);
+  showStatus(rows.map(([n, ok, bad]) => [n, ok ? (align ? "✓ Aligned" : "✓ Strong") : bad, ok]));
+  showHints(t.hints, beams.hints[stage]);
+}
+function showStatus(rows) {
+  $("status").replaceChildren(...rows.map(([n, value, ok]) => {
+    const li = document.createElement("li");
+    li.append(n, Object.assign(document.createElement("span"), { textContent: value, className: ok ? "ok" : "" }));
+    return li;
+  }));
+}
+function showHints(list, n) {
+  $("hints").replaceChildren(...list.slice(0, n).map(h => Object.assign(document.createElement("li"), { textContent: h })));
+  $("hint").hidden = n >= list.length; $("hint").textContent = n ? "Show another hint" : "Show a hint";
+}
+function showIntro(on) {
+  $("intro").hidden = !on; $("lab").hidden = $("why").hidden = on; $("restart").hidden = on;
+  document.querySelector(".stages").hidden = on;
+}
+$("begin").onclick = () => { store.set("mot-lab-begun", "1"); showIntro(false); show(); scrollTo({ top: 0 }); };
+function showNav() {
+  document.querySelectorAll("#why [data-stage]").forEach(d => d.hidden = Number(d.dataset.stage) !== stage);
+  for (const n of [1, 2, 3, 4, 5]) {
+    const el = $("stage-" + n); el.disabled = !canGo(n);
+    n === stage ? el.parentNode.setAttribute("aria-current", "step") : el.parentNode.removeAttribute("aria-current");
+  }
+  markWon();
+  const inChamber = stage >= 3;
+  $("laser-panel").hidden = $("levels-panel").hidden = inChamber; $("status-panel").hidden = !inChamber;
+  $("chamber-panel").hidden = stage !== 3 && stage !== 4; $("mot-panel").hidden = stage !== 5;
+}
+
+[...$("beam-tabs").children].forEach((el, i) => el.onclick = () => { beam = i; show(); });
+$("chamber").onclick = e => { const g = e.target.closest("[data-beam]"); if (g) { beam = Number(g.dataset.beam); show(); } };
+const limit = v => Math.max(-RANGE + 1, Math.min(RANGE - 1, v));
+function moveSpot(id, to) {
+  const b = beams.list[beam];
+  if (id === "pad-a") b.aim = to.map(limit); else b.retro = retroFor(b.aim, to.map(limit));
+  show();
+}
+for (const id of ["pad-a", "pad-b"]) {
+  const c = $(id), place = e => { const r = c.getBoundingClientRect(), k = 2 * RANGE / r.width; moveSpot(id, [(e.clientX - r.left) * k - RANGE, RANGE - (e.clientY - r.top) * k]); };
+  c.onpointerdown = e => { if (stage === 3) { c.setPointerCapture(e.pointerId); place(e); } };
+  c.onpointermove = e => { if (stage === 3 && c.hasPointerCapture(e.pointerId)) place(e); };
+  c.onpointerup = c.onpointercancel = saveBeams;
+  c.onkeydown = e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (!d || stage !== 3) return;
+    e.preventDefault();
+    const b = beams.list[beam], now = (id === "pad-a" ? b.aim : irisSpot(b)).map(limit), step = e.shiftKey ? 2 : .4;
+    moveSpot(id, now.map((v, i) => v + d[i] * step)); saveBeams();
+  };
+}
+$("dial").oninput = e => { beams.list[beam].dial = Number(e.target.value); show(); saveBeams(); };
+$("plate").onchange = e => { beams.list[beam].plate = e.target.checked; show(); saveBeams(); };
+$("stage-3").onclick = () => goStage(3);
+$("stage-4").onclick = () => goStage(4);
+$("stage-5").onclick = () => goStage(5);
+addEventListener("resize", () => { if (stage >= 3) show(); });
+
+// ---- the trap: part 5 of the stage list ----
+const freshMot = () => ({ coils: false, repump: false, gradient: 4, detuning: 0, best: 0 });
+function loadMot() {
+  const m = freshMot();
+  try {
+    const o = JSON.parse(store.get("mot-lab-5"));
+    m.coils = o.coils === true; m.repump = o.repump === true;
+    m.gradient = clampNum(o.gradient, 1, 30, 4); m.detuning = clampNum(o.detuning, -40, 20, 0); m.best = clampNum(o.best, 0, FULL, 0);
+  } catch {}
+  return m;
+}
+const saveMot = () => store.set("mot-lab-5", JSON.stringify(mot));
+let mot, now5 = { why: "dark", target: 0, tau: 1, spread: 0 }, atoms = 0, wide = 0, clock = 0, loadCurve = [], flyers = [], motSay = "";
+const count = n => n < 1e6 ? (n < 5e4 ? "0" : "under 1 million") : Math.round(n / 1e6) + " million";
+
+function newFlyer(f = {}) {                       // an atom from the vapour, heading roughly for the centre
+  const a = Math.random() * 2 * Math.PI, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), from = [r * Math.cos(a), r * Math.sin(a), z];
+  const v = 4 + 40 * Math.random();
+  f.p = from.map(x => x * 9); f.v = from.map(x => (-x + (Math.random() - .5) * .9) * v); f.dark = false; f.age = 0; f.glow = 0;
+  return f;
+}
+function markWon() {
+  const el = $("stage-5").firstElementChild, t = mot.best >= GOAL ? "Make the MOT ✓" : "Make the MOT";
+  if (el.textContent !== t) el.textContent = t;
+  $("ending").hidden = stage !== 5 || mot.best < GOAL;
+}
+function runMot(dt) {
+  const S = now5 = trapState(mot, beams.list);
+  clock += dt;
+  atoms += (S.target - atoms) * (1 - Math.exp(-dt / S.tau));
+  wide = S.spread ? wide + S.spread * dt : wide * Math.exp(-dt / .3);
+  if (atoms < 1e4) wide = S.spread ? wide : 0;
+  if (!loadCurve.length || clock - loadCurve[loadCurve.length - 1][0] > .1) { loadCurve.push([clock, atoms]); while (loadCurve[0][0] < clock - 20) loadCurve.shift(); }
+  if (atoms > mot.best) { const before = mot.best; mot.best = atoms; if (Math.floor(before / 1e6) !== Math.floor(atoms / 1e6)) saveMot(); }
+
+  // the moving atoms: real forces, 2 ms of flight for each second on screen
+  if (!calm.matches) {
+    while (flyers.length < 170) { const f = newFlyer(); f.p = f.p.map(x => x * Math.random()); flyers.push(f); }
+    const signs = beams.list.map((b, i) => pull(i, b)), h = .01;
+    for (let left = Math.max(1, Math.round(dt * 2 / h)); left > 0; left--) for (const f of flyers) {
+      f.age += h; f.glow = 0;
+      if (!f.dark && size3(f.p) < BEAM_RADIUS) {
+        for (let i = 0; i < 3; i++) {
+          const field = mot.coils ? mot.gradient * (i === 2 ? 1 : .5) * signs[i] : 0, shift = f.v[i] / .78024 + .14 * field * f.p[i];
+          const up = scatter(mot.detuning - shift), down = scatter(mot.detuning + shift);
+          f.v[i] += TOP_PUSH * (up - down) * h; f.glow += up + down;
+        }
+        if (!mot.repump && Math.random() < f.glow * h * 6) f.dark = true;
+      }
+      for (let i = 0; i < 3; i++) f.p[i] += f.v[i] * h;
+      const r = size3(f.p), stopped = r < .7 && size3(f.v) < 2;
+      if (r > 11 || f.age > 9 || (stopped && S.why === "trap")) newFlyer(f);
+    }
+  }
+  sayMot(); markWon();
+}
+const size3 = v => Math.hypot(v[0], v[1], v[2]);
+
+function fit(id) {
+  const c = $(id), W = c.clientWidth, H = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), x = c.getContext("2d");
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+  return [x, W, H];
+}
+function drawMot() {
+  let [x, W, H] = fit("cloud");
+  const k = H / 17, at = p => [W / 2 + .866 * (p[0] - p[1]) * k, H / 2 - (.5 * (p[0] + p[1]) + p[2]) * k];
+  // the beams, seen from the same side as the chamber drawing
+  x.lineCap = "butt"; x.strokeStyle = "rgba(255,112,133,.07)"; x.lineWidth = 2 * BEAM_RADIUS * k * .8;
+  for (const d of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) { x.beginPath(); x.moveTo(...at(d.map(v => v * -40))); x.lineTo(...at(d.map(v => v * 40))); x.stroke(); }
+  if (!calm.matches) for (const f of flyers) {
+    const [a, b] = at(f.p);
+    x.fillStyle = f.dark ? "rgba(160,176,192,.16)" : `rgba(255,150,165,${Math.min(.95, .2 + f.glow * 3).toFixed(2)})`;
+    x.beginPath(); x.arc(a, b, f.dark ? 1.3 : 1.8, 0, 7); x.fill();
+  }
+  // the trapped cloud: bigger with more atoms, slightly flattened along the coil axis
+  if (atoms > 2e5) {
+    const share = atoms / 1e8, r = (.5 + 1.25 * Math.cbrt(share) + wide) * k, bright = Math.min(1, .35 + .65 * Math.cbrt(share)) / (1 + wide) ** 1.3 * (now5.why === "dark" ? .4 : 1);
+    x.save(); x.translate(W / 2, H / 2); x.scale(1, wide > 1 ? 1 : .84);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, r * 1.8);
+    g.addColorStop(0, `rgba(255,244,246,${bright})`); g.addColorStop(.3, `rgba(255,150,168,${bright * .85})`); g.addColorStop(.62, `rgba(255,90,118,${bright * .3})`); g.addColorStop(1, "rgba(255,90,118,0)");
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, r * 1.8, 0, 7); x.fill(); x.restore();
+  }
+  x.strokeStyle = x.fillStyle = "#a0b0c0"; x.lineWidth = 2; x.font = '13px "Segoe UI", system-ui, sans-serif';
+  x.beginPath(); x.moveTo(14, H - 16); x.lineTo(14 + 2 * k, H - 16); x.stroke(); x.fillText("2 mm", 14, H - 24);
+
+  [x, W, H] = fit("curve");
+  const top = 1.4e8, X = t => W - (clock - t) / 20 * W, Y = n => H - 6 - n / top * (H - 12);
+  x.font = '13px "Segoe UI", system-ui, sans-serif'; x.fillStyle = x.strokeStyle = "#7bd6a6"; x.setLineDash([5, 5]);
+  x.beginPath(); x.moveTo(0, Y(GOAL)); x.lineTo(W, Y(GOAL)); x.stroke(); x.setLineDash([]); x.fillText("Goal: 100 million", 8, Y(GOAL) - 6);
+  x.strokeStyle = "#ff7085"; x.lineWidth = 2.5; x.beginPath(); loadCurve.forEach(([t, n], i) => i ? x.lineTo(X(t), Y(n)) : x.moveTo(X(t), Y(n))); x.stroke();
+  $("r-atoms").textContent = count(atoms); $("r-best").textContent = count(mot.best);
+}
+function sayMot() {
+  const holding = now5.why === "trap" && atoms >= GOAL;
+  const why = {
+    dark: mot.coils || mot.detuning < 0 ? "The atoms flash, then go dark. They have fallen into F=2, so they need the repump light." : "The cooling light is on, but the atoms soon go dark. Turn on the repump light.",
+    blue: mot.detuning > 0 ? "Blue detuning speeds the atoms up and throws them out. Go below zero." : "On resonance, the light doesn't slow the atoms. Detune the laser to the red.",
+    nocoils: "The atoms slow down and glow, but nothing holds them at the centre. Turn on the coils.",
+    weak: mot.detuning < -24 ? "The laser is too far from resonance to catch many atoms. Bring the detuning closer to zero." : "The trap is too weak to hold many atoms. Adjust the detuning and the field gradient.",
+    trap: now5.target >= GOAL ? "The cloud is loading. Hold it there…" : mot.detuning > -10 ? "You have a MOT! More red detuning would catch faster atoms." : mot.detuning < -18 ? "You have a MOT! It would catch more with slightly less detuning." :
+      mot.gradient < 8 ? "You have a MOT! A stronger field gradient would hold more atoms." : mot.gradient > 20 ? "You have a MOT! The field is squeezing it hard. Try a lower gradient." : "You have a MOT! Centre the beams more exactly to reach 100 million."
+  }[now5.why];
+  const say = holding ? "That's a magneto-optical trap: over 100 million rubidium atoms, held by light in the middle of a vacuum. Try turning things off to see what each part does." : why;
+  if (say !== motSay || $("say").textContent !== say) { motSay = say; $("say").textContent = say; }
+  $("say").className = holding ? "good" : "";
+}
+function showMot() {
+  const t = BEAM_TEXT[5];
+  $("lab").className = "cooling";
+  $("coils").checked = mot.coils; $("repump-on").checked = mot.repump; $("gradient").value = mot.gradient; $("detuning").value = mot.detuning;
+  $("o-gradient").textContent = mot.gradient.toFixed(1) + " G/cm";
+  const d = mot.detuning; $("o-detuning").textContent = (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(1) + " MHz";
+  for (const k of ["gradient", "detuning"]) $(k).setAttribute("aria-valuetext", $("o-" + k).textContent);
+  $("task-title").textContent = t.title; $("task").textContent = t.task;
+  $("mark").hidden = $("hold").hidden = $("next").hidden = true;
+  const pc = v => Math.round(v * 100) + "%", tune = mot.coils && mot.repump ? tuning(mot.detuning, mot.gradient) : 0, line = overlap(beams.list), pure = purity(beams.list);
+  $("status-title").textContent = "What sets your score";
+  showStatus([["Detuning and field", pc(tune), tune >= .9], ["Beam alignment", pc(line), line >= .9], ["Polarisation", pc(pure), pure >= .97]]);
+  showHints(t.hints, beams.hints[5]);
+  sayMot(); redraw();
+}
+for (const [id, key] of [["coils", "coils"], ["repump-on", "repump"]]) $(id).onchange = e => { mot[key] = e.target.checked; now5 = trapState(mot, beams.list); show(); saveMot(); };
+for (const k of ["gradient", "detuning"]) $(k).oninput = e => { mot[k] = Number(e.target.value); now5 = trapState(mot, beams.list); show(); saveMot(); };
+
+state = load(); beams = loadBeams(); mot = loadMot(); which = state.cooling.found && !state.repump.found ? "repump" : "cooling";
+if (state.cooling.found && state.repump.found) { stage = 2; which = state.cooling.locked && !state.repump.locked ? "repump" : "cooling"; }
+if (canGo(5)) stage = 5; else if (canGo(4)) stage = 4; else if (canGo(3)) stage = 3;
+labelTheme(); goStage(stage); showIntro(stage === 1 && !state.cooling.found && !state.repump.found && store.get("mot-lab-begun") !== "1");
+</script>
+</body>
+</html>

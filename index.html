@@ -1,105 +1,190 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AtomicMoz - Landing Page</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            line-height: 1.6;
-            color: #333;
-        }
-        
-        header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 2rem;
-            text-align: center;
-        }
-        
-        header h1 {
-            font-size: 3rem;
-            margin-bottom: 0.5rem;
-        }
-        
-        header p {
-            font-size: 1.2rem;
-            opacity: 0.9;
-        }
-        
-        main {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 3rem 2rem;
-        }
-        
-        section {
-            margin: 2rem 0;
-        }
-        
-        section h2 {
-            color: #667eea;
-            margin-bottom: 1rem;
-            font-size: 2rem;
-        }
-        
-        .cta-button {
-            display: inline-block;
-            background: #667eea;
-            color: white;
-            padding: 1rem 2rem;
-            text-decoration: none;
-            border-radius: 5px;
-            margin-top: 1rem;
-            transition: background 0.3s;
-        }
-        
-        .cta-button:hover {
-            background: #764ba2;
-        }
-        
-        footer {
-            background: #333;
-            color: white;
-            text-align: center;
-            padding: 2rem;
-            margin-top: 3rem;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AtomicMoz</title>
+<meta name="description" content="AtomicMoz: a landing page for a former atomic physicist.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e8eef0; --ink: #10243e; --soft: #4b5d72; --line: #b9c6cd;
+  --accent: #c81e3a; --on-accent: #fff;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1a2b; --ink: #e6edf2; --soft: #a0b0c0; --line: #31435a;
+  --accent: #ff7085; --on-accent: #0e1a2b;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 1.0625rem/1.6 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+a { color: inherit; text-underline-offset: .2em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+.top { display: flex; align-items: center; gap: 24px; padding-block: 20px; }
+.top strong { margin-right: auto; font-size: 1.125rem; }
+.top a { text-decoration: none; }
+.top a:hover { text-decoration: underline; }
+.btn {
+  min-height: 44px; padding: 8px 18px; border: 1.5px solid var(--line); border-radius: 999px;
+  background: none; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; min-width: 112px; }
+
+.hero { display: grid; grid-template-columns: 1fr minmax(300px, 420px); gap: 64px; align-items: center; padding-block: 56px 88px; }
+h1 { font-size: clamp(2.75rem, 7vw, 5rem); line-height: 1; letter-spacing: -.035em; font-weight: 700; margin-bottom: 24px; }
+h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; margin-bottom: 20px; }
+.hero p { max-width: 34rem; font-size: 1.1875rem; }
+
+.play { display: inline-block; margin-top: 24px; text-decoration: none; padding: 11px 26px; }
+.hero p + p, #about p + p { margin-top: 14px; }
+#cloud { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; background: #081321; }
+
+.band { border-top: 1.5px solid var(--line); padding-block: 56px; }
+.repos { list-style: none; padding: 0; }
+.repos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
+.repos li:first-child { border-top: 0; padding-top: 0; }
+.repos strong { font-weight: 600; font-size: 1.1875rem; }
+.repos p, .repos span { color: var(--soft); }
+.group { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 32px; padding-block: 28px; border-top: 1.5px solid var(--line); }
+h3 { font-size: 1.1875rem; line-height: 1.6; }
+.repos p { grid-column: 1 / -1; max-width: 42rem; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+.two p { margin-bottom: 16px; max-width: 34rem; }
+footer { border-top: 1.5px solid var(--line); padding-block: 24px 40px; color: var(--soft); }
+
+@media (max-width: 800px) {
+  .hero, .two { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .hero { padding-block: 32px 64px; }
+  .top { gap: 16px; }
+  .group { grid-template-columns: minmax(0, 1fr); }
+  .top a { display: none; }
+}
+</style>
+<script>
+// Set the theme before the page paints, so it doesn't flash.
+(() => {
+  let t; try { t = localStorage.getItem("theme"); } catch {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+})();
+</script>
 </head>
 <body>
-    <header>
-        <h1>AtomicMoz</h1>
-        <p>Welcome to my landing page</p>
-    </header>
-    
-    <main>
-        <section>
-            <h2>About Me</h2>
-            <p>Add your introduction and what you do here. site update 2 </p>
-        </section>
-        
-        <section>
-            <h2>Projects</h2>
-            <p>Showcase your projects and work here.</p>
-        </section>
-        
-        <section>
-            <h2>Get In Touch</h2>
-            <p>Let's connect! Add your contact information or links to your social profiles.</p>
-            <a href="https://github.com/AtomicMoz" class="cta-button">View My GitHub</a>
-        </section>
-    </main>
-    
-    <footer>
-        <p>&copy; 2026 AtomicMoz. All rights reserved.</p>
-    </footer>
+<header class="wrap top">
+  <strong>AtomicMoz</strong>
+  <a href="#projects">Projects</a>
+  <a href="#about">About</a>
+  <a href="#contact">Contact</a>
+  <button class="btn" id="theme" type="button">Dark mode</button>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>AtomicMoz</h1>
+      <p>A landing page for a former atomic physicist.</p>
+      <p>Try MOT Lab, a browser game about laser cooling. Tune the lasers, line up the beams and trap a cloud of rubidium atoms.</p>
+      <a class="btn main play" href="mot-lab/">Play MOT Lab</a>
+    </div>
+
+    <canvas id="cloud" role="img" aria-label="Atoms slowing down and gathering into a glowing cloud where six laser beams cross"></canvas>
+  </div>
+
+  <section class="band" id="projects">
+    <div class="wrap">
+      <h2>Projects</h2>
+      <!-- To add a project, copy one <li> block. -->
+      <div class="group">
+        <h3>Science</h3>
+        <ul class="repos">
+          <li><strong><a href="mot-lab/">MOT Lab</a></strong><span>January 2027</span><p>Tune two lasers, lock them, line up six beams and set their polarisation. Then switch on the coils and trap 100 million rubidium atoms. Every stage has hints and a short explanation.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="band">
+    <div class="wrap two">
+      <section id="about">
+        <h2>About</h2>
+        <p>I made MOT Lab as a quick browser game to summarise my PhD, starting with making a magneto-optical trap.</p>
+        <p>I may also post about my other hobbies and interests here.</p>
+      </section>
+      <section id="contact">
+        <h2>Contact</h2>
+        <p><a href="https://github.com/AtomicMoz">AtomicMoz on GitHub</a></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap">© <span id="year">2027</span> AtomicMoz</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+$("year").textContent = new Date().getFullYear();
+
+// Theme
+const root = document.documentElement;
+const labelTheme = () => $("theme").textContent = root.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+labelTheme();
+$("theme").onclick = () => {
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  store.set("theme", root.dataset.theme);
+  labelTheme();
+};
+
+// The atom cloud: atoms fly in, slow down where the beams cross and gather in the middle.
+// A decoration only. The game has the real physics.
+const cloud = $("cloud"), pen = cloud.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+const atom = (a = {}) => {
+  const t = Math.random() * 7, speed = .25 + Math.random() * .5;
+  return Object.assign(a, { x: Math.cos(t) * .75, y: Math.sin(t) * .75, vx: -Math.cos(t + Math.random() - .5) * speed, vy: -Math.sin(t + Math.random() - .5) * speed, age: 0 });
+};
+const atoms = Array.from({ length: 70 }, () => atom());
+function move(dt) {
+  for (const a of atoms) {
+    const r = Math.hypot(a.x, a.y);
+    if (r < .45) { a.vx -= (a.vx * 2.2 + a.x * 1.6) * dt; a.vy -= (a.vy * 2.2 + a.y * 1.6) * dt; }
+    a.x += a.vx * dt; a.y += a.vy * dt; a.age += dt;
+    if (r > .8 || a.age > 9 || (r < .03 && a.age > 2)) atom(a);
+  }
+}
+function paint() {
+  const W = cloud.clientWidth, dpr = Math.min(2, devicePixelRatio || 1), size = Math.round(W * dpr), c = W / 2;
+  if (cloud.width !== size) cloud.width = cloud.height = size;
+  pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, W, W);
+  pen.strokeStyle = "rgba(255,112,133,.13)"; pen.lineWidth = W * .15;
+  for (const t of [Math.PI / 2, Math.PI / 6, -Math.PI / 6]) {
+    pen.beginPath(); pen.moveTo(c - Math.cos(t) * W, c + Math.sin(t) * W); pen.lineTo(c + Math.cos(t) * W, c - Math.sin(t) * W); pen.stroke();
+  }
+  const g = pen.createRadialGradient(c, c, 0, c, c, W * .17);
+  g.addColorStop(0, "#fff4f6"); g.addColorStop(.3, "rgba(255,150,168,.85)"); g.addColorStop(.62, "rgba(255,90,118,.3)"); g.addColorStop(1, "rgba(255,90,118,0)");
+  pen.fillStyle = g; pen.beginPath(); pen.arc(c, c, W * .17, 0, 7); pen.fill();
+  for (const a of atoms) {
+    pen.fillStyle = Math.hypot(a.x, a.y) < .45 ? "rgba(255,160,175,.9)" : "rgba(160,176,192,.35)";
+    pen.beginPath(); pen.arc(c + a.x * W, c - a.y * W, 2, 0, 7); pen.fill();
+  }
+}
+let last = 0, waiting = 0;
+function frame(now) {
+  waiting = 0;
+  if (!calm.matches) { move(Math.min(.05, (now - last) / 1000)); next(); }
+  last = now; paint();
+}
+function next() { if (!waiting) waiting = requestAnimationFrame(frame); }
+for (let i = 0; i < 150; i++) move(.02);     // start with atoms already on their way in
+calm.onchange = next; addEventListener("resize", next); next();
+</script>
 </body>
 </html>
