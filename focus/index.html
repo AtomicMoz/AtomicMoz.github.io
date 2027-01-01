@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus timer</title>
+<meta name="description" content="Set a goal and a time, and work while a cloud of rubidium atoms gathers.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e8eef0; --ink: #10243e; --soft: #4b5d72; --line: #b9c6cd;
+  --accent: #c81e3a; --on-accent: #fff;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1a2b; --ink: #e6edf2; --soft: #a0b0c0; --line: #31435a;
+  --accent: #ff7085; --on-accent: #0e1a2b;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 1.0625rem/1.6 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+a { color: inherit; text-underline-offset: .2em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+.top { display: flex; align-items: center; gap: 24px; padding-block: 20px; }
+.top strong { margin-right: auto; font-size: 1.125rem; }
+.top a { text-decoration: none; }
+.top a:hover { text-decoration: underline; }
+.btn {
+  min-height: 44px; padding: 8px 18px; border: 1.5px solid var(--line); border-radius: 999px;
+  background: none; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; min-width: 112px; }
+
+[hidden] { display: none !important; }
+h1 { font-size: 1.125rem; margin-right: auto; white-space: nowrap; }
+main.wrap { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 64px; align-items: center; padding-block: 40px 64px; }
+#trap { display: block; width: 100%; aspect-ratio: 1; }
+#time { font-size: clamp(4rem, 11vw, 6.5rem); font-weight: 700; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.goal { font-size: clamp(1.375rem, 3vw, 1.75rem); line-height: 1.45; letter-spacing: -.01em; font-weight: 600; overflow-wrap: anywhere; }
+.goal label { display: block; }
+.goal input { font-weight: 600; border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; padding: 2px 4px; }
+#mins { width: 4.2ch; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+#mins::-webkit-inner-spin-button { display: none; }
+#goal { display: block; width: 100%; margin-top: 6px; }
+#goal::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 24px; }
+.ticks { margin-top: 20px; color: var(--soft); }
+.ticks b { display: block; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+#said { margin-top: 20px; } #ask:focus { outline: none; }
+.below { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 64px; border-top: 1.5px solid var(--line); padding-block: 40px 56px; }
+h2 { font-size: 1.25rem; line-height: 1.3; margin-bottom: 12px; }
+.below p { color: var(--soft); max-width: 34rem; } .below p + p { margin-top: 12px; }
+.sound { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+#awake-row { margin-block: 8px; }
+.sound label, #awake-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+input[type="range"] { width: 150px; height: 32px; } input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+#log { list-style: none; padding: 0; }
+#log li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#log li:first-child { border-top: 0; } #log span { color: var(--soft); white-space: nowrap; }
+footer { border-top: 1.5px solid var(--line); padding-block: 24px 40px; color: var(--soft); }
+@media (max-width: 800px) {
+  main.wrap, .below { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  main.wrap { padding-block: 8px 40px; } #trap { max-width: 280px; margin: 0 auto; }
+  .top { gap: 12px; }
+}
+</style>
+<script>
+// Set the theme before the page paints, so it doesn't flash.
+(() => {
+  let t; try { t = localStorage.getItem("theme"); } catch {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+})();
+</script>
+</head>
+<body>
+<header class="wrap top">
+  <h1>Focus timer</h1>
+  <a href="../">AtomicMoz</a>
+  <button class="btn" id="theme" type="button">Dark mode</button>
+</header>
+
+<main class="wrap">
+  <canvas id="trap" role="img" aria-label="A cloud of atoms that fills up as the time passes"></canvas>
+  <div>
+    <form id="setup">
+      <div class="goal">
+        <label>For the next <input id="mins" type="number" inputmode="numeric" min="1" max="180" step="1" value="20" required aria-label="Minutes"> minutes, I want to</label>
+        <input id="goal" type="text" maxlength="120" autocomplete="off" placeholder="read 15 pages of this book" aria-label="Your goal">
+      </div>
+      <div class="row"><button class="btn main" type="submit">Start</button></div>
+    </form>
+    <section id="running" hidden>
+      <div id="time" role="timer">20:00</div>
+      <p class="goal" id="said"></p>
+      <p class="ticks">Ticks of a rubidium-85 atom so far<b id="ticks" aria-hidden="true">0</b></p>
+      <div class="row"><button class="btn main" id="pause" type="button">Pause</button><button class="btn" id="stop" type="button">Stop</button></div>
+    </section>
+    <section id="done" hidden>
+      <p class="goal" id="ask" tabindex="-1"></p>
+      <div class="row"><button class="btn main" id="yes" type="button">Yes</button><button class="btn" id="no" type="button">Not yet</button></div>
+    </section>
+    <p id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+  </div>
+</main>
+
+<div class="wrap below">
+  <section>
+    <h2>Sound</h2>
+    <div class="sound">
+      <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+      <button class="btn" id="test" type="button">Test the sound</button>
+    </div>
+    <label id="awake-row" hidden><input id="awake" type="checkbox"> Keep the screen on while the timer runs</label>
+    <p>On a phone, the sound may not play if the screen locks.</p>
+  </section>
+  <section id="today" hidden>
+    <h2>Today</h2>
+    <ul id="log"></ul>
+  </section>
+  <section>
+    <h2>Why count ticks?</h2>
+    <p>The lowest energy state of a rubidium-85 atom is split into two levels. The microwaves that match the gap between them oscillate 3,035,732,439 times a second, and atomic clocks keep time by counting oscillations like these.</p>
+    <p>Most rubidium clocks use rubidium-87. This page uses rubidium-85, the atom from <a href="../mot-lab/">MOT Lab</a>.</p>
+  </section>
+</div>
+<footer><div class="wrap">Your goals are saved only in this browser.</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
+const labelTheme = () => $("theme").textContent = root.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+labelTheme();
+$("theme").onclick = () => {
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", root.dataset.theme); } catch {}   // plain text, shared with the home page
+  labelTheme(); wake();
+};
+
+let waiting = 0;
+
+/* ---------- Sound: three soft swells of a low chord ---------- */
+const CHIME = 12;                                    // seconds
+function chime(ctx, out, when) {
+  const soft = ctx.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 1100; soft.connect(out);
+  const notes = [];
+  for (let swell = 0; swell < 3; swell++) [[220, .30], [330, .20], [440, .16], [554.37, .08]].forEach(([f, level], i) => {
+    const t = when + swell * 3.6 + i * .18, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + .5);
+    g.gain.setTargetAtTime(0, t + .5, .85);
+    o.connect(g).connect(soft); o.start(t); o.stop(t + 5);
+    notes.push(o);
+  });
+  return notes;
+}
+let ctx = null, planned = null;
+const loudness = () => (Number($("volume").value) / 100) ** 2 * 1.2;
+function cancelSound() {
+  if (!planned) return;
+  const { bus, notes } = planned; planned = null;
+  bus.gain.setTargetAtTime(0, ctx.currentTime, .08);  // fade, so it never clicks off
+  setTimeout(() => { notes.forEach(n => { try { n.stop(); } catch {} }); bus.disconnect(); }, 500);
+}
+// The sound is booked ahead on the audio clock, as browsers slow ordinary timers in background tabs.
+async function planSound(seconds) {
+  cancelSound();
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  ctx = ctx || new Audio();
+  const due = Date.now() + seconds * 1000;
+  if (ctx.state !== "running") await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 800))]);
+  if (ctx.state !== "running") return;
+  cancelSound();
+  const at = ctx.currentTime + Math.max(.05, (due - Date.now()) / 1000);
+  const bus = ctx.createGain(); bus.gain.value = loudness(); bus.connect(ctx.destination);
+  planned = { at, bus, notes: chime(ctx, bus, at) };
+}
+$("volume").value = store.get("focus-volume") ?? 60;
+$("volume").oninput = () => { store.set("focus-volume", Number($("volume").value)); if (planned) planned.bus.gain.value = loudness(); };
+$("test").onclick = async () => {
+  await planSound(.05);
+  if (state.phase === "run") setTimeout(() => { if (state.phase === "run") planSound(left()); }, Math.min(CHIME, left() / 2) * 1000);
+};
+
+/* ---------- Keep the screen on ---------- */
+let lock = null;
+async function screenLock() {
+  const want = state.phase === "run" && $("awake").checked && !document.hidden;
+  if (want && !lock) {
+    try { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => lock = null; } catch { lock = null; }
+    if (lock && state.phase !== "run") lock.release();
+  } else if (!want && lock) lock.release();
+}
+if ("wakeLock" in navigator) { $("awake-row").hidden = false; $("awake").checked = store.get("focus-awake") === true; }
+$("awake").onchange = () => { store.set("focus-awake", $("awake").checked); screenLock(); };
+
+/* ---------- Timer ---------- */
+const RB85 = 3035732439;                             // ground-state splitting of Rb-85, in Hz
+let state = { phase: "set", total: 1200, left: 1200, ends: 0, goal: "" };
+const saved = store.get("focus-timer");
+if (saved && ["run", "pause", "done"].includes(saved.phase) && saved.total > 0) state = Object.assign(state, saved);
+const save = () => store.set("focus-timer", state);
+const left = () => state.phase === "run" ? Math.max(0, (state.ends - Date.now()) / 1000) : state.phase === "done" ? 0 : state.left;
+const aim = () => state.goal || "focus";
+const clock = s => { s = Math.ceil(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const minutes = s => { const m = Math.round(s / 60); return m + (m === 1 ? " minute" : " minutes"); };
+
+function show() {
+  $("setup").hidden = state.phase !== "set";
+  $("running").hidden = state.phase !== "run" && state.phase !== "pause";
+  $("done").hidden = state.phase !== "done";
+  $("pause").textContent = state.phase === "pause" ? "Resume" : "Pause";
+  $("said").textContent = `For ${minutes(state.total)}, I want to ${aim()}.`;
+  $("ask").textContent = `Time's up. You wanted to ${aim()}. Did you do it?`;
+  screenLock(); tick(); wake();
+}
+function tick() {
+  if (state.phase === "run" && left() <= 0) return finish();
+  const t = clock(left());
+  if ($("time").textContent !== t) $("time").textContent = t;
+  document.title = state.phase === "run" ? t + " · " + aim() : state.phase === "pause" ? "Paused · " + t : state.phase === "done" ? "Time's up" : "Focus timer";
+}
+function finish() {
+  const late = (Date.now() - state.ends) / 1000;
+  state.phase = "done"; state.left = 0; save();
+  // Play it now if the booked sound is missing or the computer slept through it.
+  const onTime = planned && ctx.state === "running" && Math.abs(ctx.currentTime - planned.at - late) < 2;
+  if (!onTime && late < 60) planSound(0);
+  show(); $("live").textContent = "Time's up."; $("ask").focus({ preventScroll: true });
+}
+$("setup").onsubmit = e => {
+  e.preventDefault();
+  const m = Math.min(180, Math.max(1, Math.round(Number($("mins").value)) || 20));
+  state = { phase: "run", total: m * 60, left: m * 60, ends: Date.now() + m * 60000, goal: $("goal").value.trim().replace(/[.!]+$/, "") };
+  $("live").textContent = ""; store.set("focus-mins", m); save(); planSound(m * 60); scatter(); show(); $("pause").focus({ preventScroll: true });
+};
+$("pause").onclick = () => {
+  if (state.phase === "run") { state.left = left(); state.phase = "pause"; cancelSound(); }
+  else { state.ends = Date.now() + state.left * 1000; state.phase = "run"; planSound(state.left); }
+  save(); show();
+};
+function reset(goal) { cancelSound(); state = { phase: "set", total: state.total, left: state.total, ends: 0, goal: "" }; save(); $("goal").value = goal; scatter(); show(); $("goal").focus({ preventScroll: true }); }
+$("stop").onclick = () => reset(state.goal);
+const answer = ok => {
+  const log = todays(); log.push({ day: today(), goal: aim(), mins: Math.round(state.total / 60), ok });
+  store.set("focus-log", log); showLog(); reset(ok ? "" : state.goal);
+};
+$("yes").onclick = () => answer(true);
+$("no").onclick = () => answer(false);
+const today = () => new Date().toDateString();
+const todays = () => { const l = store.get("focus-log"); return Array.isArray(l) ? l.filter(x => x && x.day === today()) : []; };
+function showLog() {
+  const log = todays(); $("today").hidden = !log.length;
+  $("log").replaceChildren(...log.map(x => {
+    const li = document.createElement("li"), a = document.createElement("div"), b = document.createElement("span");
+    a.textContent = String(x.goal).replace(/^./, c => c.toUpperCase()); b.textContent = `${x.mins} min, ${x.ok ? "done ✓" : "not finished"}`;
+    li.append(a, b); return li;
+  }));
+}
+// After a reload, the browser only allows sound once the page is touched.
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, e => {
+  if (state.phase === "run" && !planned && !(e.target.closest && e.target.closest("button"))) planSound(left());
+});
+document.addEventListener("visibilitychange", () => { screenLock(); tick(); wake(); });
+setInterval(tick, 250);
+
+/* ---------- The atoms: one joins the cloud for each slice of time that passes ---------- */
+const trap = $("trap"), pen = trap.getContext("2d"), N = 130, TAU = Math.PI * 2;
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
+let atoms = [];
+function scatter() {
+  atoms = Array.from({ length: N }, () => {
+    const r = .2 + .62 * Math.sqrt(Math.random()), t = TAU * Math.random(), v = TAU * Math.random();
+    return { x: r * Math.cos(t), y: r * Math.sin(t), vx: .16 * Math.cos(v), vy: .16 * Math.sin(v), hx: .085 * gauss(), hy: .075 * gauss() };
+  });
+}
+const progress = () => state.phase === "set" ? 0 : 1 - left() / state.total;
+function move(dt) {
+  const held = progress() * N;
+  atoms.forEach((a, i) => {
+    if (i < held) {                                  // slowed, then held near the middle
+      a.vx += ((a.hx - a.x) * 2.2 - a.vx * 2.4) * dt + gauss() * .012; a.vy += ((a.hy - a.y) * 2.2 - a.vy * 2.4) * dt + gauss() * .012;
+    } else {
+      const r = Math.hypot(a.x, a.y), out = a.x * a.vx + a.y * a.vy;
+      if (r > .84 && out > 0) { a.vx -= 2 * out * a.x / (r * r); a.vy -= 2 * out * a.y / (r * r); }
+      const v = Math.hypot(a.vx, a.vy) || 1; a.vx *= .16 / v; a.vy *= .16 / v;
+    }
+    a.x += a.vx * dt; a.y += a.vy * dt;
+  });
+}
+function paint() {
+  const W = trap.clientWidth, dpr = Math.min(2, devicePixelRatio || 1), size = Math.round(W * dpr), c = W / 2, R = c - 9, p = progress();
+  if (!W) return;
+  if (trap.width !== size) trap.width = trap.height = size;
+  pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, W, W);
+  pen.save(); pen.beginPath(); pen.arc(c, c, R - 8, 0, TAU); pen.fillStyle = "#081321"; pen.fill(); pen.clip();
+  pen.strokeStyle = "rgba(255,112,133,.11)"; pen.lineWidth = W * .15;
+  for (const t of [Math.PI / 2, Math.PI / 6, -Math.PI / 6]) { pen.beginPath(); pen.moveTo(c - Math.cos(t) * W, c + Math.sin(t) * W); pen.lineTo(c + Math.cos(t) * W, c - Math.sin(t) * W); pen.stroke(); }
+  if (p > 0) {
+    const r = W * (.05 + .13 * Math.sqrt(p)), g = pen.createRadialGradient(c, c, 0, c, c, r);
+    g.addColorStop(0, `rgba(255,244,246,${.25 + .7 * p})`); g.addColorStop(.35, `rgba(255,150,168,${.15 + .6 * p})`); g.addColorStop(1, "rgba(255,90,118,0)");
+    pen.fillStyle = g; pen.beginPath(); pen.arc(c, c, r, 0, TAU); pen.fill();
+  }
+  atoms.forEach((a, i) => { pen.fillStyle = i < p * N ? "rgba(255,160,175,.95)" : "rgba(160,176,192,.5)"; pen.beginPath(); pen.arc(c + a.x * R, c + a.y * R, i < p * N ? 2.2 : 1.7, 0, TAU); pen.fill(); });
+  pen.restore();
+  const css = getComputedStyle(root), end = -Math.PI / 2 + TAU * p;
+  pen.lineWidth = 3; pen.strokeStyle = css.getPropertyValue("--line"); pen.beginPath(); pen.arc(c, c, R, 0, TAU); pen.stroke();
+  pen.strokeStyle = pen.fillStyle = css.getPropertyValue("--accent"); pen.beginPath(); pen.arc(c, c, R, -Math.PI / 2, end); pen.stroke();
+  pen.beginPath(); pen.arc(c + R * Math.cos(end), c + R * Math.sin(end), 7, 0, TAU); pen.fill();
+}
+let last = 0;
+const countTicks = () => $("ticks").textContent = Math.round((state.total - left()) * RB85).toLocaleString("en-GB");
+function frame(now) {
+  waiting = 0;
+  if (!calm.matches) { move(Math.min(.05, (now - last) / 1000)); wake(); countTicks(); }
+  last = now; paint();
+}
+function wake() { if (!waiting && !document.hidden) waiting = requestAnimationFrame(frame); }
+// With reduced motion, atoms simply sit in or out of the cloud, updated once a second.
+setInterval(() => { if (calm.matches) { const held = progress() * N; atoms.forEach((a, i) => { if (i < held) { a.x = a.hx; a.y = a.hy; } }); countTicks(); wake(); } }, 1000);
+calm.onchange = wake; addEventListener("resize", wake);
+
+$("mins").value = store.get("focus-mins") || 20;
+scatter();
+atoms.forEach((a, i) => { if (i < progress() * N) { a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; } });
+showLog(); show();
+</script>
+</body>
+</html>
